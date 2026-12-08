@@ -32,8 +32,12 @@ only. Validate with zod at the boundary. Never skip auth, RBAC, validation,
 rate limiting, or the append-only audit log.
 
 ## Commands (PowerShell)
-No npm scripts are defined yet. Never invent commands. Record the exact scripts
-here only after the owner confirms them.
+Run from Backend/. Never invent commands; record exact scripts only after the
+owner confirms them.
+npm run dev
+npm start
+npm test
+npm run lint
 
 ## Conventions
 - ES modules, no TypeScript; JSDoc types allowed.
