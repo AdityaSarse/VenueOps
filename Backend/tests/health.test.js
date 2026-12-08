@@ -116,4 +116,24 @@ describe('GET /health', () => {
       vi.useRealTimers();
     }
   });
+
+  it('fails fast when the redis ping rejects instead of waiting for the timeout', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const offline = Object.assign(new Error('Stream is not writeable'), {
+        code: 'ECONNREFUSED',
+      });
+      const { app } = makeApp({
+        pool: { query: vi.fn().mockResolvedValue({ rows: [{ ok: 1 }] }) },
+        redis: { ping: vi.fn().mockRejectedValue(offline) },
+      });
+
+      const response = await request(app).get('/health');
+
+      expect(response.status).toBe(503);
+      expect(response.body.dependencies).toEqual({ postgres: 'up', redis: 'down' });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

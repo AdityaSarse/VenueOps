@@ -78,3 +78,33 @@ Append-only. Add new entries below; never rewrite or delete history.
 - Run npm test and npm run lint from Backend/ and paste output.
 - Run npm run dev and request /health.
 - Perform the Redis-down manual check.
+
+## 2026-12-08 (redis + request logging)
+
+### Done
+- Throttled Redis error logging: first error, then at most one per 30s; one
+  info line on reconnect (ready event). Logs only the error code and a
+  URL-sanitized message, never the error object or a connection string.
+- Redis client uses enableOfflineQueue false and a capped 2s retry that never
+  gives up, so the app boots and stays up with Redis down and the health ping
+  fails fast instead of waiting for the 2s timeout.
+- Request logging now emits only requestId, method, url, statusCode and
+  responseTime; customLogLevel info/warn/error for 2xx-3xx/4xx/5xx; /health
+  skipped; redaction kept as a safety net.
+- Documented in AGENTS.md that buildRedisOptions is app/health only, not BullMQ.
+- Added tests/redis.test.js, tests/requestLogger.test.js and a fast-fail health
+  test in tests/health.test.js.
+- Not run: npm test, npm run lint, npm run dev, /health, Redis-down check.
+
+### Decisions
+- BullMQ needs its own Redis connection (maxRetriesPerRequest null) and must
+  not reuse buildRedisOptions.
+- The app/health Redis client runs with the offline command queue disabled.
+
+### Blockers
+- None.
+
+### Owner actions
+- Run npm test and npm run lint from Backend/ and paste output.
+- Run the /health and Redis-down checks; confirm one error line then at most
+  one per 30s, and one "connection restored" line after Redis restarts.
