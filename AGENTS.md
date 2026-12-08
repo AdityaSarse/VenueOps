@@ -47,6 +47,9 @@ npm run lint
 - Log with pino; never log or expose passwords or tokens.
 - Secrets/env vars only by name; never read, print, or write .env.
 - Audit log is append-only; never weaken security.
+- `src/db/redis.js` `buildRedisOptions` is for the app/health client only.
+  BullMQ needs its own connection (`maxRetriesPerRequest: null`) and must not
+  reuse these options.
 
 ## Rules summary
 - Read files and edit existing file contents only for approved tasks; create or
