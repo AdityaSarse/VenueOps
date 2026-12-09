@@ -108,3 +108,109 @@ Append-only. Add new entries below; never rewrite or delete history.
 - Run npm test and npm run lint from Backend/ and paste output.
 - Run the /health and Redis-down checks; confirm one error line then at most
   one per 30s, and one "connection restored" line after Redis restarts.
+
+## 2026-12-08 (PRD 01 schema plan)
+
+### Done
+- Confirmed docs/PRD1.md is the PRD 01 file; updated the AGENTS.md Requirements
+  docs list to docs/PRD.md (parent) and docs/PRD1.md (module 01, auth/RBAC).
+- Re-sent the complete PRD 01 migration plan with decisions applied: emails use
+  citext; roles use text + CHECK; minimal venues table now.
+
+### Decisions
+- Migrations run via node-pg-migrate using native --env-file, not --envPath
+  (dotenv is not installed). Migrations live in Backend/migrations.
+- Eight migrations: extensions, venues, users, user_venues, refresh_tokens,
+  audit_log, audit_log append-only trigger, app role grants.
+- venues is minimal now and PRD 02 extends it; user_venues needs the FK.
+- audit_log is append-only in two layers: UPDATE/DELETE/TRUNCATE triggers plus
+  a restricted venueops_app role with INSERT/SELECT only. App must never
+  connect as the Docker superuser.
+- Seed uses interactive hidden password prompts with argon2id; no password in
+  any file or log.
+- DB tests use a throwaway venueops_test database and run up/down/up.
+
+### In progress
+- Awaiting owner run of the New-Item commands, then filling migration, seed,
+  and DB-test files.
+
+### Pending
+- Add package.json scripts: migrate, migrate:up, migrate:down, migrate:create,
+  seed, test:db.
+- Add .env.example names: APP_DATABASE_URL, TEST_DATABASE_URL,
+  TEST_APP_DATABASE_URL.
+- Set venueops_app password interactively; switch app pool to APP_DATABASE_URL
+  in a later auth task.
+- Not run: migrations, DB tests, npm test, npm run lint.
+
+### Blockers
+- Files cannot be created by the agent; owner must run New-Item first.
+
+### Owner actions
+- Run the New-Item commands from the assistant reply.
+- Add the proposed package.json script lines and .env.example variable names.
+- After files exist, run migrations and tests and paste output.
+
+## 2026-12-08 (PRD 01 schema files)
+
+### Done
+- Filled the approved PRD 01 files: Backend/vitest.config.js; migrations
+  0001_extensions.js through 0009_app_role_grants.js; scripts/seed.js;
+  tests/db/helpers/testDb.js; and tests/db/{migrations,auditLog,seed}.test.js.
+- Confirmed from installed packages: Vitest 5.1.2 supports inline test.projects
+  and the repeatable --project flag; node-pg-migrate 9.0.1 treats 1-4 digit
+  prefixes as indices and creates timestamp-prefixed migrations by default.
+- Recorded owner confirmations: npm test passed; npm run lint clean; /health
+  returned ok; Redis error throttling worked.
+- Shell slip: ran `node -e "console.log(1)"` once in D:\venue; output `1`.
+  Owner said no action was needed and not to undo it. No further shell use.
+- Not run by agent: tests, lint, migrations, seed, DB checks.
+
+### Decisions
+- Test DB reset requires host 127.0.0.1 or localhost and a database name
+  matching ^[a-z0-9_]+_test$; reset uses DROP ... WITH (FORCE).
+- audit_log.id is bigint identity; pg returns it as a string, so convert only at
+  the API boundary.
+- audit_log is append-only via UPDATE/DELETE/TRUNCATE triggers plus venueops_app
+  grants; PUBLIC has no audit_log privileges.
+- Seed uses hidden interactive password entry, argon2id per user, refuses
+  production and passwords under 10 characters.
+- Every future table needs its own explicit grants.
+
+### Pending
+- Owner applies the proposed package.json scripts and .env.example URL names.
+- Set the venueops_app password interactively, then run migrations and DB tests.
+
+## 2026-12-09 (db test env loading)
+
+### Done
+- Confirmed from node_modules/vitest/package.json (5.1.2) that the bin `vitest`
+  maps to `./vitest.mjs`, so
+  `node --env-file=../.env node_modules/vitest/vitest.mjs run --project db`
+  is the right launch line; Node accepts forward slashes on Windows. Not run.
+- Confirmed DB tests and helpers read only TEST_DATABASE_URL and
+  TEST_APP_DATABASE_URL (tests/db/helpers/testDb.js). scripts/seed.js can read
+  DATABASE_URL only in its own createPool, which DB tests bypass by passing a
+  pool.
+- auditLog.test.js and migrations.test.js have no afterAll or pool/client
+  cleanup; their withTestClient/withAppClient calls close clients in finally.
+- Guarded seed.test.js afterAll pool.end with `if (pool)` so cleanup is safe
+  when beforeAll failed.
+- Added npm run test:db to the AGENTS.md Commands list.
+- Shell slip: ran a no-op `true` through the shell once; owner was notified and
+  no changes resulted from it.
+
+### Decisions
+- Load ../.env only through Node --env-file on the test:db script. The unit
+  script is unchanged, so the unit project never reads ../.env.
+- Did not call Vite loadEnv in the shared vitest.config.js because that would
+  read .env for unit runs too.
+
+### Owner confirmation (real database)
+- Migrations applied on Docker Postgres 127.0.0.1:5433.
+- Both audit triggers enabled.
+- venueops_app has no UPDATE on audit_log and no DELETE on users.
+
+### Pending
+- Owner edits the package.json test:db line.
+- Not run: npm run test:db, npm test, npm run lint.

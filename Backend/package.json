@@ -6,8 +6,14 @@
   "scripts": {
     "dev": "node --watch --env-file=../.env src/index.js",
     "start": "node src/index.js",
-    "test": "vitest run",
-    "lint": "eslint ."
+    "test": "vitest run --project unit",
+    "test:db": "node --env-file=../.env node_modules/vitest/vitest.mjs run --project db",
+    "lint": "eslint .",
+    "migrate": "node --env-file=../.env node_modules/node-pg-migrate/bin/node-pg-migrate.js",
+    "migrate:up": "node --env-file=../.env node_modules/node-pg-migrate/bin/node-pg-migrate.js up",
+    "migrate:down": "node --env-file=../.env node_modules/node-pg-migrate/bin/node-pg-migrate.js down",
+    "migrate:create": "node --env-file=../.env node_modules/node-pg-migrate/bin/node-pg-migrate.js create",
+    "seed": "node --env-file=../.env scripts/seed.js"
   },
   "keywords": [],
   "author": "",
