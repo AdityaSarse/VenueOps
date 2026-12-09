@@ -37,6 +37,7 @@ owner confirms them.
 npm run dev
 npm start
 npm test
+npm run test:db
 npm run lint
 
 ## Conventions
@@ -73,7 +74,8 @@ npm run lint
   and wait; do not try to undo it.
 
 ## Requirements
-There are no PRD files in docs/ yet. Never assume requirements; ask the owner.
+PRD files: docs/PRD.md (parent) and docs/PRD1.md (module 01, auth/RBAC).
+Never assume requirements; ask the owner.
 
 ## Session routine
 Start by reading AGENTS.md, then docs/PROGRESS.md, then the relevant PRD section;
