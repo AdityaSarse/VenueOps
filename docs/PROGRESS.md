@@ -214,3 +214,71 @@ Append-only. Add new entries below; never rewrite or delete history.
 ### Pending
 - Owner edits the package.json test:db line.
 - Not run: npm run test:db, npm test, npm run lint.
+
+## 2026-12-10 (PRD 01 auth stage 2)
+
+### Done
+- Filled Stage 2 auth core: validateBody, authenticate, authorize,
+  requirePasswordChanged, auth schemas, auth repository, atomic Redis login
+  limiter, auth service, fake Redis helper, and unit tests for middleware,
+  limiter, and service.
+- Login limiter uses SHA-256 keys over normalized email+IP, a 5-failure pair
+  limit plus a 100-failure IP ceiling, one Lua increment/expiry step, and
+  fail-closed 503 when Redis errors.
+- Login audits known and unknown failures without attempted emails for unknown
+  users; refresh reuse revokes the family and bumps token_version only when an
+  active family row existed; change-password revokes all refresh tokens.
+- Not run: npm test, npm run lint, migrations, seed, Docker Redis checks.
+
+### In progress
+- Awaiting owner verification of Stage 2 unit tests and lint before Stage 3.
+
+### Pending
+- Stage 3: auth controller/routes, app dependency wiring, logger redaction
+  additions, route-permission coverage, integration tests, TEST_REDIS_URL
+  Docker Redis test, and doc cleanup.
+
+### Blockers
+- Agent cannot run commands or touch .env, Postgres, Redis, Docker, or git.
+
+### Owner actions
+- Run npm test from Backend/ and paste the result.
+- Run npm run lint from Backend/ and paste the result.
+
+## 2026-12-12 (Stage 2 re-check on feat/auth-core)
+
+### Done
+- Found the Stage 2 files already fully populated in this working tree, not
+  empty as reported: middleware/{validateBody,authenticate,authorize,
+  requirePasswordChanged}.js, modules/auth/{auth.schemas,auth.repository,
+  auth.rateLimit,auth.service}.js, tests/helpers/fakeRedis.js, and
+  tests/{auth.middleware,auth.service,loginRateLimit}.test.js.
+- Read every Stage 2 file and confirmed the four required behaviours:
+  - limiter: one Lua eval does INCR+PEXPIRE per key; keys are SHA-256 over
+    normalized email+IP and over IP only; 5 per 900s pair and 100 per IP;
+    Redis errors become 503 LOGIN_UNAVAILABLE.
+  - refresh: single transaction, refresh row locked FOR UPDATE, rotation keeps
+    the same family, reuse revokes the family and bumps token_version only when
+    revokeFamily returned an active row.
+  - authenticate: loads the user fresh each request, rejects missing/inactive/
+    token_version mismatch; authorize uses req.user.role from that load.
+  - audits: reason + userAgent only; unknown-email login failure stores no
+    attempted email; no password, hash, token, or cookie fields.
+- Made no code edits because the implementation was already present; did not
+  overwrite or rewrite any Stage 2 file.
+
+### In progress
+- Awaiting owner confirmation that the existing Stage 2 content is intended and
+  that verification should proceed.
+
+### Pending
+- Owner runs npm test and npm run lint from Backend/.
+
+### Blockers
+- Reported state (empty files) does not match the tree (populated files).
+- Agent did not run tests, lint, DB, Redis, Docker, git, or read .env.
+
+### Owner actions
+- Confirm the populated Stage 2 content is what should stay.
+- Run npm test from Backend/ and paste the result.
+- Run npm run lint from Backend/ and paste the result.
