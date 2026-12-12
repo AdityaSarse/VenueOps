@@ -282,3 +282,80 @@ Append-only. Add new entries below; never rewrite or delete history.
 - Confirm the populated Stage 2 content is what should stay.
 - Run npm test from Backend/ and paste the result.
 - Run npm run lint from Backend/ and paste the result.
+
+## 2026-12-12 (Stage 2 sign-off, Stage 3 plan)
+
+### Done
+- Owner confirmed Stage 2 is intended, npm test and npm run lint pass, and
+  Stages 1-2 are committed.
+- Confirmed the login limiter is a fixed window: in auth.rateLimit.js the
+  INCREMENT_SCRIPT (lines 18-28) INCRs each key, then calls PEXPIRE only when
+  PTTL < 0 (lines 20-22 for email+IP, lines 24-26 for IP). The first failure
+  creates the key with no TTL (PTTL -1), so the expiry is set once; later
+  failures keep a non-negative PTTL, so the expiry is not extended.
+
+### In progress
+- Proposed the Stage 3 new files; waiting for the owner to create them and
+  confirm before any Stage 3 code is written.
+
+### Pending
+- Stage 3 new files: src/modules/auth/auth.controller.js, auth.routes.js,
+  tests/helpers/authTestApp.js, tests/auth.routes.test.js,
+  tests/routePermissions.test.js, tests/db/loginRateLimit.redis.test.js.
+- Stage 3 edits to existing files: app.js dependency wiring and auth mount,
+  logger.js redaction additions, PROGRESS/docs cleanup. No package.json,
+  .env, or migration changes.
+- The Docker Redis test reads TEST_REDIS_URL and skips when it is unset; the
+  owner must supply it.
+
+### Blockers
+- Awaiting owner confirmation of the Stage 3 file list.
+
+### Owner actions
+- Run the New-Item commands from the assistant reply.
+- Supply TEST_REDIS_URL if the Docker Redis test should run.
+
+## 2026-12-12 (Stage 3 auth HTTP wiring and tests)
+
+### Done
+- Wrote src/config/routeDefinitions.js: one combined route list,
+  validateRouteDefinitions and registerRouteDefinitions. Registration throws on
+  missing auth/permission, unknown permission, Bearer+PUBLIC, and duplicate
+  method+path; Bearer routes get authenticate, authorize(permission) and
+  requirePasswordChanged unless passwordChangeExempt.
+- Edited health.routes.js: /health is declared auth none + permission PUBLIC and
+  exports createHealthHandler (takes dependencies).
+- Wrote auth.routes.js (login, refresh, logout, me, change-password) and
+  auth.controller.js (cookie set/clear, safe JSON, 204 where specified).
+- Edited app.js: production trust proxy 1; builds the auth repository, limiter,
+  service, controller and authenticate; mounts every route only through
+  registerRouteDefinitions.
+- Added logger redaction for cookie, body password fields, passwordHash,
+  currentPassword, newPassword, accessToken and refreshToken variants.
+- Wrote tests/helpers/authTestApp.js, tests/auth.routes.test.js,
+  tests/routePermissions.test.js, tests/db/auth.test.js (app-role integration)
+  and tests/db/loginRateLimit.redis.test.js (skips only when TEST_REDIS_URL is
+  unset).
+- Updated AGENTS.md with the route-registration, trust-proxy and TEST_REDIS_URL
+  rules.
+
+### In progress
+- Awaiting owner verification of Stage 3.
+
+### Pending
+- Run npm test, npm run lint, and npm run test:db (the last with TEST_REDIS_URL
+  set to include the Redis integration test).
+- loginRateLimit.redis.test.js lives under tests/db, so it runs with
+  npm run test:db and skips only when TEST_REDIS_URL is unset.
+- Decide whether to add a Retry-After header on 429 (FR-9); errorHandler was not
+  in the approved Stage 3 file list, so it is unchanged.
+- Stage 4 not started; waiting for the owner's "next".
+
+### Blockers
+- Agent cannot run tests, lint, DB, Redis, Docker, or git.
+- The Redis integration test was not run because TEST_REDIS_URL was not
+  available to the agent.
+
+### Owner actions
+- Run npm test and npm run lint from Backend/.
+- Run npm run test:db with TEST_REDIS_URL set and say whether the Redis test ran.

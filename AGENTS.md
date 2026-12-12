@@ -40,6 +40,17 @@ npm test
 npm run test:db
 npm run lint
 
+## Route registration
+- Every HTTP route is declared in `src/config/routeDefinitions.js`; `createApp`
+  mounts routes only through `registerRouteDefinitions`.
+- Each definition declares `auth` (`none` or `bearer`) and a `permission` from
+  `src/config/permissions.js`. Bearer routes cannot be `PUBLIC`.
+- Startup throws on a missing auth or permission, an unknown permission, a
+  Bearer route declared `PUBLIC`, or a duplicate method and path.
+- Production sets Express `trust proxy` to 1 so `req.ip` is the client address.
+- `TEST_REDIS_URL` enables the Docker Redis integration test; it skips only when
+  the variable is unset.
+
 ## Conventions
 - ES modules, no TypeScript; JSDoc types allowed.
 - No explanatory comments unless requested.
