@@ -31,7 +31,7 @@ export function createAuthenticate({ repository, tokens, secret }) {
       return;
     }
 
-    const user = await repository.findUserById(payload.sub);
+    const user = await repository.findUserWithVenueIds(payload.sub);
     if (
       !user ||
       !user.isActive ||
@@ -51,6 +51,7 @@ export function createAuthenticate({ repository, tokens, secret }) {
       mustChangePassword: user.mustChangePassword,
       tokenVersion: user.tokenVersion,
     };
+    req.venueIds = Array.isArray(user.venueIds) ? user.venueIds : [];
     next();
   };
 }

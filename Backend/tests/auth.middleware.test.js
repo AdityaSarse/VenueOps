@@ -5,6 +5,7 @@ import { z } from 'zod';
 
 import { AppError } from '../src/lib/errors.js';
 import { createAuthenticate } from '../src/middleware/authenticate.js';
+import { attachVenueScope } from '../src/middleware/attachVenueScope.js';
 import { authorize } from '../src/middleware/authorize.js';
 import { errorHandler } from '../src/middleware/errorHandler.js';
 import { requestIdMiddleware } from '../src/middleware/requestId.js';
@@ -12,6 +13,7 @@ import { requirePasswordChanged } from '../src/middleware/requirePasswordChanged
 import { validateBody } from '../src/middleware/validateBody.js';
 
 const USER_ID = '11111111-1111-4111-8111-111111111111';
+const VENUE_ID = '22222222-2222-4222-8222-222222222222';
 
 const ACTIVE_USER = {
   id: USER_ID,
@@ -95,7 +97,10 @@ describe('validateBody', () => {
 describe('authenticate', () => {
   function setupAuthenticate(overrides = {}) {
     const repository = {
-      findUserById: vi.fn().mockResolvedValue(ACTIVE_USER),
+      findUserWithVenueIds: vi.fn().mockResolvedValue({
+        ...ACTIVE_USER,
+        venueIds: [VENUE_ID],
+      }),
       ...overrides.repository,
     };
     const verifyAccessToken = overrides.verifyAccessToken ?? vi.fn().mockReturnValue({
@@ -126,7 +131,7 @@ describe('authenticate', () => {
 
     expect(response.status).toBe(200);
     expect(verifyAccessToken).toHaveBeenCalledWith('access-token', 'a'.repeat(32));
-    expect(repository.findUserById).toHaveBeenCalledWith(USER_ID);
+    expect(repository.findUserWithVenueIds).toHaveBeenCalledWith(USER_ID);
     expect(response.body).toEqual({
       id: USER_ID,
       name: 'Test User',
@@ -184,15 +189,23 @@ describe('authenticate', () => {
 
   it('rejects missing, inactive, and stale users', async () => {
     const cases = [
-      { repository: { findUserById: vi.fn().mockResolvedValue(null) } },
+      { repository: { findUserWithVenueIds: vi.fn().mockResolvedValue(null) } },
       {
         repository: {
-          findUserById: vi.fn().mockResolvedValue({ ...ACTIVE_USER, isActive: false }),
+          findUserWithVenueIds: vi.fn().mockResolvedValue({
+            ...ACTIVE_USER,
+            isActive: false,
+            venueIds: [VENUE_ID],
+          }),
         },
       },
       {
         repository: {
-          findUserById: vi.fn().mockResolvedValue({ ...ACTIVE_USER, tokenVersion: 1 }),
+          findUserWithVenueIds: vi.fn().mockResolvedValue({
+            ...ACTIVE_USER,
+            tokenVersion: 1,
+            venueIds: [VENUE_ID],
+          }),
         },
       },
     ];
@@ -206,6 +219,41 @@ describe('authenticate', () => {
       expect(response.status).toBe(401);
       expect(response.body.error.code).toBe('UNAUTHENTICATED');
     }
+  });
+
+  it('builds scope from the fresh database role, not the token role', async () => {
+    const repository = {
+      findUserWithVenueIds: vi.fn().mockResolvedValue({
+        ...ACTIVE_USER,
+        role: 'manager',
+        venueIds: [VENUE_ID],
+      }),
+    };
+    const verifyAccessToken = vi.fn().mockReturnValue({
+      sub: USER_ID,
+      role: 'admin',
+      ver: 2,
+    });
+    const app = makeApp((instance) => {
+      instance.get(
+        '/protected',
+        makeAuthenticate({ repository, verifyAccessToken }),
+        attachVenueScope,
+        (req, res) => {
+          res.json(req.venueScope);
+        },
+      );
+    });
+
+    const response = await request(app)
+      .get('/protected')
+      .set('authorization', 'Bearer access-token');
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({
+      isGlobal: false,
+      venueIds: [VENUE_ID],
+    });
   });
 });
 

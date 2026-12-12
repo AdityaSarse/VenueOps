@@ -115,6 +115,32 @@ export function createAuthRepository({ pool }) {
     return mapUser(rows[0]);
   }
 
+  async function findUserWithVenueIds(userId, db = pool) {
+    const { rows } = await db.query(
+      `SELECT ${USER_COLUMNS},
+         COALESCE(
+           (
+             SELECT array_agg(uv.venue_id ORDER BY uv.venue_id)
+             FROM user_venues uv
+             JOIN venues v ON v.id = uv.venue_id AND v.is_active = true
+             WHERE uv.user_id = users.id
+           ),
+           ARRAY[]::uuid[]
+         ) AS venue_ids
+       FROM users
+       WHERE users.id = $1
+       LIMIT 1`,
+      [userId],
+    );
+
+    const user = mapUser(rows[0]);
+    if (!user) {
+      return null;
+    }
+
+    return { ...user, venueIds: rows[0].venue_ids ?? [] };
+  }
+
   async function findUserForUpdate(userId, db = pool) {
     const { rows } = await db.query(
       `SELECT ${USER_COLUMNS} FROM users WHERE id = $1 FOR UPDATE`,
@@ -268,6 +294,7 @@ export function createAuthRepository({ pool }) {
     withTransaction,
     findUserByEmail,
     findUserById,
+    findUserWithVenueIds,
     findUserForUpdate,
     findUserWithVenues,
     updateLastLogin,

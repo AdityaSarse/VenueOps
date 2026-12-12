@@ -392,3 +392,70 @@ Append-only. Add new entries below; never rewrite or delete history.
 ### Owner actions
 - Run npm test and npm run lint from Backend/.
 - Run npm run test:db with TEST_REDIS_URL set and say whether the Redis test ran.
+
+## 2026-12-12 (owner sign-off, Part 1 approval)
+
+### Owner confirmation
+- Auth core Stages 1-3 plus the Retry-After and no-store follow-up were
+  merged to main.
+- Owner reported that npm test, npm run lint, and npm run test:db all passed:
+  22 DB tests, and the Redis test ran and passed.
+- Working branch: feat/user-management.
+
+### Decisions
+- Part 1 approved with conditions:
+  - Any definition whose path contains :venueId must declare venueScoped:
+    true; otherwise startup throws and a test fails.
+  - Bearer middleware order: authenticate, requirePasswordChanged, authorize,
+    attachVenueScope, body validation, handler.
+  - The test-only scoped route lives only in the test helper and mounts through
+    the real registerRouteDefinitions; it must never enter the production
+    routeDefinitions list.
+  - venueScopeClause numbers its placeholder after existing values; tests must
+    cover pre-existing values and an empty scope.
+  - Admin global scope comes only from the role loaded fresh from the database,
+    never from the token claim; add a test for this.
+- Active venues only; findUserWithVenueIds naming approved; test-only route
+  accepted; /auth/me stays unchanged.
+
+### In progress
+- Awaiting owner creation and confirmation of the four Part 1 files. No Part 1
+  code edits yet.
+
+## 2026-12-12 (Part 1 venue scope implementation)
+
+### Done
+- Added lib/venueScope.js: frozen scope creation, scope validation,
+  scopeIncludesVenue, and venueScopeClause with safe column checks.
+- Added middleware/attachVenueScope.js: builds req.venueScope from the fresh
+  req.venueIds; fails closed for missing non-admin memberships.
+- Added auth.repository.findUserWithVenueIds: one query loading the user plus
+  active venue IDs.
+- Changed authenticate to load findUserWithVenueIds and store fresh venue IDs on
+  req.venueIds; req.user shape is unchanged.
+- Changed route registration: Bearer order is authenticate,
+  requirePasswordChanged, authorize, attachVenueScope, route body validation,
+  handler. All Bearer routes now require attachVenueScope.
+- Registry now rejects a :venueId path without venueScoped: true, rejects
+  venueScoped on non-Bearer routes, and accepts an injectable definitions list
+  for tests.
+- Added test-only /test/venues/:venueId in tests/helpers/authTestApp.js; it
+  mounts through registerRouteDefinitions and is not in the production list.
+- Updated authTestApp fake repository and route dependencies for the new scope
+  work.
+- Updated auth.middleware and routePermissions tests; added venueScope unit and
+  DB integration tests covering active-only memberships, 404 isolation,
+  placeholder numbering, empty scope, fresh membership changes, and DB-role
+  admin scope despite the token claim.
+- Updated AGENTS.md with the venue-scope, middleware-order, and test-route
+  rules.
+
+### Not run
+- npm test, npm run lint, npm run test:db, DB, Redis, Docker, git. No pass
+  claimed.
+
+### Pending
+- Owner verification of Part 1. Part 2 not started.
+
+### Owner actions
+- Run npm test, npm run lint, and npm run test:db from Backend/.
