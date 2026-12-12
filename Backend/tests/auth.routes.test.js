@@ -314,6 +314,53 @@ describe('auth routes', () => {
     expect(newLogin.status).toBe(200);
   });
 
+  it('sends Cache-Control: no-store on auth responses', async () => {
+    const { app } = setup();
+
+    const session = await login(app);
+    const cookie = getRefreshCookie(session);
+    const accessToken = session.body.accessToken;
+
+    const validation = await request(app)
+      .post('/auth/login')
+      .send({ email: 'not-an-email', password: '' });
+
+    const unauthenticated = await request(app).get('/auth/me');
+
+    const me = await request(app)
+      .get('/auth/me')
+      .set('authorization', `Bearer ${accessToken}`);
+
+    const refreshed = await request(app)
+      .post('/auth/refresh')
+      .set('Cookie', `refresh_token=${cookie}`);
+    const rotatedCookie = getRefreshCookie(refreshed);
+
+    const loggedOut = await request(app)
+      .post('/auth/logout')
+      .set('Cookie', `refresh_token=${rotatedCookie}`);
+
+    const changed = await request(app)
+      .post('/auth/change-password')
+      .set('authorization', `Bearer ${accessToken}`)
+      .send({ currentPassword: PASSWORD, newPassword: NEW_PASSWORD });
+
+    const responses = [
+      [session, 200],
+      [validation, 400],
+      [unauthenticated, 401],
+      [me, 200],
+      [refreshed, 200],
+      [loggedOut, 204],
+      [changed, 204],
+    ];
+
+    for (const [response, status] of responses) {
+      expect(response.status).toBe(status);
+      expect(response.headers['cache-control']).toBe('no-store');
+    }
+  });
+
   it('rate limits repeated login failures', async () => {
     const { app } = setup();
 
@@ -329,5 +376,11 @@ describe('auth routes', () => {
       message: 'Too many login attempts. Try again later.',
       details: { retryAfterSeconds: expect.any(Number) },
     });
+    expect(blocked.headers['cache-control']).toBe('no-store');
+
+    const retryAfter = Number(blocked.headers['retry-after']);
+    expect(Number.isInteger(retryAfter)).toBe(true);
+    expect(retryAfter).toBeGreaterThanOrEqual(1);
+    expect(retryAfter).toBe(blocked.body.error.details.retryAfterSeconds);
   });
 });

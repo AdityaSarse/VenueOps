@@ -359,3 +359,36 @@ Append-only. Add new entries below; never rewrite or delete history.
 ### Owner actions
 - Run npm test and npm run lint from Backend/.
 - Run npm run test:db with TEST_REDIS_URL set and say whether the Redis test ran.
+
+## 2026-12-12 (Stage 3 follow-up: Retry-After and no-store)
+
+### Done
+- errorHandler.js: an AppError 429 carrying details.retryAfterSeconds now sets
+  Retry-After to that many seconds (integer, minimum 1) before the JSON body.
+- routeDefinitions.js: added exported noStore middleware. Registration applies
+  it before authenticate for any definition with noStore: true.
+- auth.routes.js: all five auth definitions set noStore, so every response from
+  the declared /auth routes (200, 204, 400 validation, 401 auth, 403, 429)
+  carries Cache-Control: no-store.
+- auth.routes.test.js: added a Cache-Control test covering login success and
+  validation, unauthenticated and authenticated /auth/me, refresh, logout and
+  change-password. Extended the 429 test to assert Retry-After is an integer
+  >= 1, equals details.retryAfterSeconds, and that the 429 has no-store.
+- Refresh cookie flags used by auth.controller.js login/refresh via
+  getRefreshCookieOptions (lib/tokens.js): httpOnly true; secure only when
+  NODE_ENV === 'production'; sameSite strict; path /auth; maxAge 604800000 ms
+  (7 days). Logout/change-password clear with the same options minus maxAge.
+
+### Not run
+- npm test, npm run lint, npm run test:db, DB, Redis, Docker, git. No pass
+  claimed.
+
+### Pending / notes
+- Not covered by the route-level middleware: malformed-JSON 400 to /auth/*
+  (fails in express.json before route middleware) and unknown /auth paths
+  (notFound). They are not responses from the declared auth endpoints.
+- Stage 4 not started.
+
+### Owner actions
+- Run npm test and npm run lint from Backend/.
+- Run npm run test:db with TEST_REDIS_URL set and say whether the Redis test ran.

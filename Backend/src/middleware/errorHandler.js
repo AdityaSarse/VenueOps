@@ -14,6 +14,11 @@ export function errorHandler(logger) {
     const requestId = req.requestId;
 
     if (error instanceof AppError) {
+      const retryAfterSeconds = error.details?.retryAfterSeconds;
+      if (error.status === 429 && Number.isFinite(retryAfterSeconds)) {
+        res.setHeader('Retry-After', String(Math.max(1, Math.ceil(retryAfterSeconds))));
+      }
+
       res.status(error.status).json(
         errorBody({
           code: error.code,

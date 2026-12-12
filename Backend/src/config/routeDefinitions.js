@@ -22,6 +22,11 @@ function routeLabel(definition) {
   return `${method} ${path}`;
 }
 
+export function noStore(_req, res, next) {
+  res.setHeader('Cache-Control', 'no-store');
+  next();
+}
+
 export function validateRouteDefinitions(definitions = routeDefinitions) {
   if (!Array.isArray(definitions)) {
     throw new Error('Route definitions must be an array.');
@@ -83,6 +88,10 @@ export function registerRouteDefinitions(app, dependencies) {
 
   for (const definition of routeDefinitions) {
     const middleware = [];
+
+    if (definition.noStore) {
+      middleware.push(noStore);
+    }
 
     if (definition.auth === AUTH_BEARER) {
       middleware.push(
