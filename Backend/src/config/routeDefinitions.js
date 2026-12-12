@@ -69,6 +69,21 @@ export function validateRouteDefinitions(definitions = routeDefinitions) {
       throw new Error(`Route ${label} is Bearer-authenticated but declares PUBLIC.`);
     }
 
+    if (
+      definition.venueScoped !== undefined &&
+      typeof definition.venueScoped !== 'boolean'
+    ) {
+      throw new Error(`Route ${label} has a non-boolean venueScoped flag.`);
+    }
+
+    if (definition.venueScoped && definition.auth !== AUTH_BEARER) {
+      throw new Error(`Route ${label} declares venueScoped without Bearer auth.`);
+    }
+
+    if (definition.path.includes(':venueId') && definition.venueScoped !== true) {
+      throw new Error(`Route ${label} contains :venueId but is not venueScoped.`);
+    }
+
     if (typeof definition.handler !== 'function') {
       throw new Error(`Route ${label} is missing a handler.`);
     }
@@ -83,10 +98,14 @@ export function validateRouteDefinitions(definitions = routeDefinitions) {
   return definitions;
 }
 
-export function registerRouteDefinitions(app, dependencies) {
-  validateRouteDefinitions();
+export function registerRouteDefinitions(
+  app,
+  dependencies,
+  definitions = routeDefinitions,
+) {
+  validateRouteDefinitions(definitions);
 
-  for (const definition of routeDefinitions) {
+  for (const definition of definitions) {
     const middleware = [];
 
     if (definition.noStore) {
@@ -94,14 +113,22 @@ export function registerRouteDefinitions(app, dependencies) {
     }
 
     if (definition.auth === AUTH_BEARER) {
-      middleware.push(
-        dependencies.authenticate,
-        dependencies.authorize(definition.permission),
-      );
+      if (typeof dependencies.attachVenueScope !== 'function') {
+        throw new Error(
+          `Route ${routeLabel(definition)} is Bearer-authenticated but attachVenueScope is missing.`,
+        );
+      }
+
+      middleware.push(dependencies.authenticate);
 
       if (!definition.passwordChangeExempt) {
         middleware.push(dependencies.requirePasswordChanged);
       }
+
+      middleware.push(
+        dependencies.authorize(definition.permission),
+        dependencies.attachVenueScope,
+      );
     }
 
     if (definition.middleware) {

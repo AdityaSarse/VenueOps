@@ -10,6 +10,7 @@ import { requestLogger } from './middleware/requestLogger.js';
 import { notFound } from './middleware/notFound.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { createAuthenticate } from './middleware/authenticate.js';
+import { attachVenueScope } from './middleware/attachVenueScope.js';
 import { authorize } from './middleware/authorize.js';
 import { requirePasswordChanged } from './middleware/requirePasswordChanged.js';
 import { createAuthRepository } from './modules/auth/auth.repository.js';
@@ -59,6 +60,7 @@ export function createApp({ config, logger, pool, redis }) {
     authenticate,
     authorize,
     requirePasswordChanged,
+    attachVenueScope,
   });
 
   app.use(notFound);

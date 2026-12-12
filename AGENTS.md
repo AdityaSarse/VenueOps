@@ -46,7 +46,19 @@ npm run lint
 - Each definition declares `auth` (`none` or `bearer`) and a `permission` from
   `src/config/permissions.js`. Bearer routes cannot be `PUBLIC`.
 - Startup throws on a missing auth or permission, an unknown permission, a
-  Bearer route declared `PUBLIC`, or a duplicate method and path.
+  Bearer route declared `PUBLIC`, a duplicate method and path, a `:venueId`
+  route without `venueScoped: true`, or a Bearer route without
+  `attachVenueScope`.
+- Bearer middleware order is authenticate, requirePasswordChanged, authorize,
+  attachVenueScope, route body validation, handler.
+- `attachVenueScope` sets `req.venueScope` from the user loaded fresh from the
+  database. Admin scope is global only when the database role is admin; never
+  trust the token role claim.
+- Venue-owned repository functions must require the scope, call
+  `assertVenueScope`, filter with `venueScopeClause`, and map missing or
+  out-of-scope resources to 404, never 403.
+- Test-only scoped routes stay in test helpers and mount through
+  `registerRouteDefinitions`; never add them to the production route list.
 - Production sets Express `trust proxy` to 1 so `req.ip` is the client address.
 - `TEST_REDIS_URL` enables the Docker Redis integration test; it skips only when
   the variable is unset.

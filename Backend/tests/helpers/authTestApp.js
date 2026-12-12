@@ -2,10 +2,16 @@ import express from 'express';
 import cookieParser from 'cookie-parser';
 import { randomUUID } from 'node:crypto';
 
-import { registerRouteDefinitions } from '../../src/config/routeDefinitions.js';
+import {
+  registerRouteDefinitions,
+  routeDefinitions,
+} from '../../src/config/routeDefinitions.js';
+import { AppError } from '../../src/lib/errors.js';
 import * as password from '../../src/lib/password.js';
 import * as tokens from '../../src/lib/tokens.js';
+import { venueScopeClause } from '../../src/lib/venueScope.js';
 import { createAuthenticate } from '../../src/middleware/authenticate.js';
+import { attachVenueScope } from '../../src/middleware/attachVenueScope.js';
 import { authorize } from '../../src/middleware/authorize.js';
 import { errorHandler } from '../../src/middleware/errorHandler.js';
 import { notFound } from '../../src/middleware/notFound.js';
@@ -91,6 +97,20 @@ export function createFakeAuthRepository() {
 
     async findUserById(userId) {
       return copyUser(findUser((user) => user.id === userId));
+    },
+
+    async findUserWithVenueIds(userId) {
+      const user = findUser((row) => row.id === userId);
+      if (!user) {
+        return null;
+      }
+
+      const venueIds = (user.venues ?? [])
+        .filter((venue) => venue.isActive)
+        .map((venue) => venue.id)
+        .sort();
+
+      return { ...copyUser(user), venueIds };
     },
 
     async findUserForUpdate(userId) {
@@ -199,7 +219,12 @@ export function createFakeAuthRepository() {
   return { repository, state };
 }
 
-export function createAuthTestApp({ repository, config = {}, now } = {}) {
+export function createAuthTestApp({
+  repository,
+  config = {},
+  now,
+  extraRouteDefinitions = [],
+} = {}) {
   const authConfig = { NODE_ENV: 'test', JWT_SECRET: SECRET, ...config };
   const repo = repository ?? createFakeAuthRepository().repository;
   const redis = createFakeRedis();
@@ -223,13 +248,18 @@ export function createAuthTestApp({ repository, config = {}, now } = {}) {
   app.use(requestIdMiddleware);
   app.use(express.json());
   app.use(cookieParser());
-  registerRouteDefinitions(app, {
-    healthController: { check: async () => ({ status: 'ok', dependencies: {} }) },
-    authController,
-    authenticate,
-    authorize,
-    requirePasswordChanged,
-  });
+  registerRouteDefinitions(
+    app,
+    {
+      healthController: { check: async () => ({ status: 'ok', dependencies: {} }) },
+      authController,
+      authenticate,
+      authorize,
+      requirePasswordChanged,
+      attachVenueScope,
+    },
+    [...routeDefinitions, ...extraRouteDefinitions],
+  );
   app.use(notFound);
   app.use(errorHandler({ error() {} }));
 
@@ -251,6 +281,37 @@ export function createRouteDependencies() {
     authenticate: handler,
     authorize: () => handler,
     requirePasswordChanged: handler,
+    attachVenueScope: handler,
+  };
+}
+
+export function createVenueScopeTestDefinition({ pool }) {
+  if (!pool || typeof pool.query !== 'function') {
+    throw new TypeError('A database pool is required for the venue scope test route.');
+  }
+
+  return {
+    method: 'get',
+    path: '/test/venues/:venueId',
+    auth: 'bearer',
+    permission: 'incidents:view',
+    venueScoped: true,
+    handler: () => async (req, res) => {
+      const { sql, values } = venueScopeClause(req.venueScope, {
+        column: 'v.id',
+        values: [req.params.venueId],
+      });
+      const { rows } = await pool.query(
+        `SELECT v.id FROM venues v WHERE v.id = $1 AND ${sql}`,
+        values,
+      );
+
+      if (!rows[0]) {
+        throw new AppError(404, 'NOT_FOUND', 'Not found.');
+      }
+
+      res.json({ id: rows[0].id });
+    },
   };
 }
 
