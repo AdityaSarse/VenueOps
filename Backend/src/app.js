@@ -2,17 +2,30 @@ import express from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
+import { registerRouteDefinitions } from './config/routeDefinitions.js';
+import * as password from './lib/password.js';
+import * as tokens from './lib/tokens.js';
 import { requestIdMiddleware } from './middleware/requestId.js';
 import { requestLogger } from './middleware/requestLogger.js';
 import { notFound } from './middleware/notFound.js';
 import { errorHandler } from './middleware/errorHandler.js';
+import { createAuthenticate } from './middleware/authenticate.js';
+import { authorize } from './middleware/authorize.js';
+import { requirePasswordChanged } from './middleware/requirePasswordChanged.js';
+import { createAuthRepository } from './modules/auth/auth.repository.js';
+import { createAuthService } from './modules/auth/auth.service.js';
+import { createLoginRateLimiter } from './modules/auth/auth.rateLimit.js';
+import { createAuthController } from './modules/auth/auth.controller.js';
 import { createHealthService } from './modules/health/health.service.js';
 import { createHealthController } from './modules/health/health.controller.js';
-import { createHealthRouter } from './modules/health/health.routes.js';
 
 export function createApp({ config, logger, pool, redis }) {
   const app = express();
   app.disable('x-powered-by');
+
+  if (config.NODE_ENV === 'production') {
+    app.set('trust proxy', 1);
+  }
 
   app.use(requestIdMiddleware);
   app.use(requestLogger(logger));
@@ -23,7 +36,30 @@ export function createApp({ config, logger, pool, redis }) {
 
   const healthService = createHealthService({ pool, redis, logger });
   const healthController = createHealthController(healthService);
-  app.use('/health', createHealthRouter(healthController));
+
+  const authRepository = createAuthRepository({ pool });
+  const rateLimiter = createLoginRateLimiter({ redis });
+  const authService = createAuthService({
+    config,
+    repository: authRepository,
+    rateLimiter,
+    password,
+    tokens,
+  });
+  const authController = createAuthController({ authService, config });
+  const authenticate = createAuthenticate({
+    repository: authRepository,
+    tokens,
+    secret: config.JWT_SECRET,
+  });
+
+  registerRouteDefinitions(app, {
+    healthController,
+    authController,
+    authenticate,
+    authorize,
+    requirePasswordChanged,
+  });
 
   app.use(notFound);
   app.use(errorHandler(logger));

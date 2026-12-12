@@ -214,3 +214,148 @@ Append-only. Add new entries below; never rewrite or delete history.
 ### Pending
 - Owner edits the package.json test:db line.
 - Not run: npm run test:db, npm test, npm run lint.
+
+## 2026-12-10 (PRD 01 auth stage 2)
+
+### Done
+- Filled Stage 2 auth core: validateBody, authenticate, authorize,
+  requirePasswordChanged, auth schemas, auth repository, atomic Redis login
+  limiter, auth service, fake Redis helper, and unit tests for middleware,
+  limiter, and service.
+- Login limiter uses SHA-256 keys over normalized email+IP, a 5-failure pair
+  limit plus a 100-failure IP ceiling, one Lua increment/expiry step, and
+  fail-closed 503 when Redis errors.
+- Login audits known and unknown failures without attempted emails for unknown
+  users; refresh reuse revokes the family and bumps token_version only when an
+  active family row existed; change-password revokes all refresh tokens.
+- Not run: npm test, npm run lint, migrations, seed, Docker Redis checks.
+
+### In progress
+- Awaiting owner verification of Stage 2 unit tests and lint before Stage 3.
+
+### Pending
+- Stage 3: auth controller/routes, app dependency wiring, logger redaction
+  additions, route-permission coverage, integration tests, TEST_REDIS_URL
+  Docker Redis test, and doc cleanup.
+
+### Blockers
+- Agent cannot run commands or touch .env, Postgres, Redis, Docker, or git.
+
+### Owner actions
+- Run npm test from Backend/ and paste the result.
+- Run npm run lint from Backend/ and paste the result.
+
+## 2026-12-12 (Stage 2 re-check on feat/auth-core)
+
+### Done
+- Found the Stage 2 files already fully populated in this working tree, not
+  empty as reported: middleware/{validateBody,authenticate,authorize,
+  requirePasswordChanged}.js, modules/auth/{auth.schemas,auth.repository,
+  auth.rateLimit,auth.service}.js, tests/helpers/fakeRedis.js, and
+  tests/{auth.middleware,auth.service,loginRateLimit}.test.js.
+- Read every Stage 2 file and confirmed the four required behaviours:
+  - limiter: one Lua eval does INCR+PEXPIRE per key; keys are SHA-256 over
+    normalized email+IP and over IP only; 5 per 900s pair and 100 per IP;
+    Redis errors become 503 LOGIN_UNAVAILABLE.
+  - refresh: single transaction, refresh row locked FOR UPDATE, rotation keeps
+    the same family, reuse revokes the family and bumps token_version only when
+    revokeFamily returned an active row.
+  - authenticate: loads the user fresh each request, rejects missing/inactive/
+    token_version mismatch; authorize uses req.user.role from that load.
+  - audits: reason + userAgent only; unknown-email login failure stores no
+    attempted email; no password, hash, token, or cookie fields.
+- Made no code edits because the implementation was already present; did not
+  overwrite or rewrite any Stage 2 file.
+
+### In progress
+- Awaiting owner confirmation that the existing Stage 2 content is intended and
+  that verification should proceed.
+
+### Pending
+- Owner runs npm test and npm run lint from Backend/.
+
+### Blockers
+- Reported state (empty files) does not match the tree (populated files).
+- Agent did not run tests, lint, DB, Redis, Docker, git, or read .env.
+
+### Owner actions
+- Confirm the populated Stage 2 content is what should stay.
+- Run npm test from Backend/ and paste the result.
+- Run npm run lint from Backend/ and paste the result.
+
+## 2026-12-12 (Stage 2 sign-off, Stage 3 plan)
+
+### Done
+- Owner confirmed Stage 2 is intended, npm test and npm run lint pass, and
+  Stages 1-2 are committed.
+- Confirmed the login limiter is a fixed window: in auth.rateLimit.js the
+  INCREMENT_SCRIPT (lines 18-28) INCRs each key, then calls PEXPIRE only when
+  PTTL < 0 (lines 20-22 for email+IP, lines 24-26 for IP). The first failure
+  creates the key with no TTL (PTTL -1), so the expiry is set once; later
+  failures keep a non-negative PTTL, so the expiry is not extended.
+
+### In progress
+- Proposed the Stage 3 new files; waiting for the owner to create them and
+  confirm before any Stage 3 code is written.
+
+### Pending
+- Stage 3 new files: src/modules/auth/auth.controller.js, auth.routes.js,
+  tests/helpers/authTestApp.js, tests/auth.routes.test.js,
+  tests/routePermissions.test.js, tests/db/loginRateLimit.redis.test.js.
+- Stage 3 edits to existing files: app.js dependency wiring and auth mount,
+  logger.js redaction additions, PROGRESS/docs cleanup. No package.json,
+  .env, or migration changes.
+- The Docker Redis test reads TEST_REDIS_URL and skips when it is unset; the
+  owner must supply it.
+
+### Blockers
+- Awaiting owner confirmation of the Stage 3 file list.
+
+### Owner actions
+- Run the New-Item commands from the assistant reply.
+- Supply TEST_REDIS_URL if the Docker Redis test should run.
+
+## 2026-12-12 (Stage 3 auth HTTP wiring and tests)
+
+### Done
+- Wrote src/config/routeDefinitions.js: one combined route list,
+  validateRouteDefinitions and registerRouteDefinitions. Registration throws on
+  missing auth/permission, unknown permission, Bearer+PUBLIC, and duplicate
+  method+path; Bearer routes get authenticate, authorize(permission) and
+  requirePasswordChanged unless passwordChangeExempt.
+- Edited health.routes.js: /health is declared auth none + permission PUBLIC and
+  exports createHealthHandler (takes dependencies).
+- Wrote auth.routes.js (login, refresh, logout, me, change-password) and
+  auth.controller.js (cookie set/clear, safe JSON, 204 where specified).
+- Edited app.js: production trust proxy 1; builds the auth repository, limiter,
+  service, controller and authenticate; mounts every route only through
+  registerRouteDefinitions.
+- Added logger redaction for cookie, body password fields, passwordHash,
+  currentPassword, newPassword, accessToken and refreshToken variants.
+- Wrote tests/helpers/authTestApp.js, tests/auth.routes.test.js,
+  tests/routePermissions.test.js, tests/db/auth.test.js (app-role integration)
+  and tests/db/loginRateLimit.redis.test.js (skips only when TEST_REDIS_URL is
+  unset).
+- Updated AGENTS.md with the route-registration, trust-proxy and TEST_REDIS_URL
+  rules.
+
+### In progress
+- Awaiting owner verification of Stage 3.
+
+### Pending
+- Run npm test, npm run lint, and npm run test:db (the last with TEST_REDIS_URL
+  set to include the Redis integration test).
+- loginRateLimit.redis.test.js lives under tests/db, so it runs with
+  npm run test:db and skips only when TEST_REDIS_URL is unset.
+- Decide whether to add a Retry-After header on 429 (FR-9); errorHandler was not
+  in the approved Stage 3 file list, so it is unchanged.
+- Stage 4 not started; waiting for the owner's "next".
+
+### Blockers
+- Agent cannot run tests, lint, DB, Redis, Docker, or git.
+- The Redis integration test was not run because TEST_REDIS_URL was not
+  available to the agent.
+
+### Owner actions
+- Run npm test and npm run lint from Backend/.
+- Run npm run test:db with TEST_REDIS_URL set and say whether the Redis test ran.

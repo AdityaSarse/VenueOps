@@ -4,7 +4,7 @@ import { loadConfig } from '../src/config/env.js';
 const validSource = {
   NODE_ENV: 'test',
   PORT: '3000',
-  DATABASE_URL: 'postgresql://user:pass@127.0.0.1:5433/venueops',
+  APP_DATABASE_URL: 'postgresql://user:pass@127.0.0.1:5433/venueops',
   REDIS_URL: 'redis://127.0.0.1:6379',
   JWT_SECRET: 'a'.repeat(32),
   CORS_ORIGIN: 'http://127.0.0.1:5173',
@@ -31,9 +31,20 @@ describe('loadConfig', () => {
       message = error.message;
     }
 
-    for (const name of ['DATABASE_URL', 'REDIS_URL', 'JWT_SECRET', 'CORS_ORIGIN']) {
+    for (const name of ['APP_DATABASE_URL', 'REDIS_URL', 'JWT_SECRET', 'CORS_ORIGIN']) {
       expect(message).toContain(name);
     }
+  });
+
+  it('requires APP_DATABASE_URL instead of DATABASE_URL', () => {
+    const { APP_DATABASE_URL: _APP_DATABASE_URL, ...source } = validSource;
+
+    expect(() =>
+      loadConfig({
+        ...source,
+        DATABASE_URL: 'postgresql://owner:pass@127.0.0.1:5433/venueops',
+      }),
+    ).toThrow(/APP_DATABASE_URL/);
   });
 
   it('rejects a short JWT_SECRET and names it', () => {

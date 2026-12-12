@@ -1,7 +1,12 @@
-import { Router } from 'express';
+import { PUBLIC } from '../../config/permissions.js';
 
-export function createHealthRouter(healthController) {
-  const router = Router();
-  router.get('/', healthController.check);
-  return router;
+export const healthRouteDefinition = Object.freeze({
+  method: 'get',
+  path: '/health',
+  auth: 'none',
+  permission: PUBLIC,
+});
+
+export function createHealthHandler({ healthController }) {
+  return healthController.check;
 }

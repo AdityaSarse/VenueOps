@@ -2,7 +2,7 @@ import { Pool } from 'pg';
 
 export function createPool(config, logger) {
   const pool = new Pool({
-    connectionString: config.DATABASE_URL,
+    connectionString: config.APP_DATABASE_URL,
     max: 10,
     idleTimeoutMillis: 30000,
     connectionTimeoutMillis: 5000,

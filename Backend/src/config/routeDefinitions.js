@@ -1,0 +1,107 @@
+import { authRouteDefinitions } from '../modules/auth/auth.routes.js';
+import {
+  createHealthHandler,
+  healthRouteDefinition,
+} from '../modules/health/health.routes.js';
+import { isKnownPermission, PUBLIC } from './permissions.js';
+
+export const AUTH_NONE = 'none';
+export const AUTH_BEARER = 'bearer';
+
+const AUTH_MODES = new Set([AUTH_NONE, AUTH_BEARER]);
+const HTTP_METHODS = new Set(['get', 'post', 'put', 'patch', 'delete']);
+
+export const routeDefinitions = Object.freeze([
+  { ...healthRouteDefinition, handler: createHealthHandler },
+  ...authRouteDefinitions,
+]);
+
+function routeLabel(definition) {
+  const method = String(definition?.method ?? '(missing method)').toUpperCase();
+  const path = definition?.path ?? '(missing path)';
+  return `${method} ${path}`;
+}
+
+export function validateRouteDefinitions(definitions = routeDefinitions) {
+  if (!Array.isArray(definitions)) {
+    throw new Error('Route definitions must be an array.');
+  }
+
+  const seen = new Set();
+
+  for (const definition of definitions) {
+    if (!definition || typeof definition !== 'object') {
+      throw new Error('Each route definition must be an object.');
+    }
+
+    const label = routeLabel(definition);
+
+    if (typeof definition.method !== 'string' || !HTTP_METHODS.has(definition.method.toLowerCase())) {
+      throw new Error(`Route ${label} has an unsupported HTTP method.`);
+    }
+
+    if (typeof definition.path !== 'string' || !definition.path.startsWith('/')) {
+      throw new Error(`Route ${label} must have an absolute path.`);
+    }
+
+    if (!definition.auth) {
+      throw new Error(`Route ${label} is missing auth.`);
+    }
+
+    if (!AUTH_MODES.has(definition.auth)) {
+      throw new Error(`Route ${label} has an unknown auth mode "${definition.auth}".`);
+    }
+
+    if (!definition.permission) {
+      throw new Error(`Route ${label} is missing a permission.`);
+    }
+
+    if (!isKnownPermission(definition.permission)) {
+      throw new Error(`Route ${label} declares unknown permission "${definition.permission}".`);
+    }
+
+    if (definition.auth === AUTH_BEARER && definition.permission === PUBLIC) {
+      throw new Error(`Route ${label} is Bearer-authenticated but declares PUBLIC.`);
+    }
+
+    if (typeof definition.handler !== 'function') {
+      throw new Error(`Route ${label} is missing a handler.`);
+    }
+
+    const key = `${definition.method.toLowerCase()} ${definition.path}`;
+    if (seen.has(key)) {
+      throw new Error(`Duplicate route definition for ${label}.`);
+    }
+    seen.add(key);
+  }
+
+  return definitions;
+}
+
+export function registerRouteDefinitions(app, dependencies) {
+  validateRouteDefinitions();
+
+  for (const definition of routeDefinitions) {
+    const middleware = [];
+
+    if (definition.auth === AUTH_BEARER) {
+      middleware.push(
+        dependencies.authenticate,
+        dependencies.authorize(definition.permission),
+      );
+
+      if (!definition.passwordChangeExempt) {
+        middleware.push(dependencies.requirePasswordChanged);
+      }
+    }
+
+    if (definition.middleware) {
+      middleware.push(...definition.middleware);
+    }
+
+    middleware.push(definition.handler(dependencies));
+    app[definition.method](definition.path, ...middleware);
+  }
+
+  return app;
+}
