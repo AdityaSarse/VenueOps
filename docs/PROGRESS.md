@@ -459,3 +459,104 @@ Append-only. Add new entries below; never rewrite or delete history.
 
 ### Owner actions
 - Run npm test, npm run lint, and npm run test:db from Backend/.
+
+## 2026-12-12 (Part 1 verified, Part 2 plan)
+
+### Owner confirmation
+- Part 1 passed: npm test (128 tests), npm run lint, and npm run test:db
+  (27 tests; the Redis test ran). Part 1 was merged to main.
+- Working branch: feat/admin-users.
+
+### In progress
+- Part 2, admin user management: plan only, no code edits. The New-Item list
+  has been sent and approval is pending.
+
+### Decisions
+- Venue assignment checks that every supplied venue exists and is active.
+- Last-active-admin protection will use a transaction-scoped advisory lock plus
+  a fresh active-admin count, so concurrent demotions/deactivations cannot
+  remove the last admin.
+- The user update transaction reserves a future team-membership cleanup hook
+  after the user row and venue links change and before commit. It receives the
+  transaction client, user ID, removed venue IDs, and whether the role changed
+  to reporter. No team SQL will be added until PRD 02 introduces that schema.
+- No schema migration is planned for Part 2.
+
+### Not run
+- No Part 2 code has been written, and no commands were run.
+
+## 2026-12-13 (Step A registry and route test fix)
+
+### Done
+- routeDefinitions.js: attachVenueScope is now pushed only when
+  `venueScoped === true`; the missing-dependency throw applies only to
+  venue-scoped Bearer routes.
+- routePermissions.test.js: removed the unused `z` import and the stale
+  `middleware` expectation; added real-schema order assertions for
+  validateParams, validateQuery and validateBody; added tests that non-scoped
+  Bearer routes neither require nor receive attachVenueScope.
+- AGENTS.md: corrected the attachVenueScope startup rule and middleware order.
+
+### Not run
+- npm test, npm run lint. No pass claimed.
+
+### Pending
+- Owner runs npm test and npm run lint for Step A; Steps B-E not started.
+
+## 2026-12-13 (Step B users service tests)
+
+### Done
+- Filled tests/users.service.test.js with real describe/it tests using a fake
+  repository and password module.
+- Covering: create response shape, normalized email, temporary password
+  hashing, audit contents and no temporary password/hash in audit rows; email
+  conflict mapping before and during insert; invalid venue mapping; self-guard
+  for demotion and deactivation; LAST_ADMIN for demotion and deactivation;
+  advisory-lock-before-row order; cleanup hook arguments and ordering; token
+  version bump and refresh revocation on deactivation and password reset;
+  password reset audit and missing-user path; public getUser shape; cursor
+  encode, decode and invalid-cursor rejection.
+
+### Not run
+- npm test, npm run lint. No pass claimed.
+
+### Pending
+- Owner runs npm test and npm run lint for Step B; Steps C-E not started.
+
+## 2026-12-13 (Step B addendum: temporary password and empty patch)
+
+### Done
+- users.service.js: updateUser now rejects an empty patch with 400
+  VALIDATION_ERROR before opening a transaction. This guard was added because
+  the requested service test could not pass otherwise.
+- tests/users.service.test.js: appended tests for the real 24-character
+  alphabet-compliant temporary password and its absence from audit rows; update
+  audit contents without email, name or password material; venue-only cleanup
+  with removedVenueIds; and empty-patch rejection.
+
+### Not run
+- npm test, npm run lint. No pass claimed.
+
+### Pending
+- Owner runs npm test and npm run lint; Steps C-E not started.
+
+## 2026-12-13 (Step C users concurrency tests)
+
+### Done
+- Filled tests/db/users.concurrency.test.js with real describe/it tests.
+- Uses bootstrapTestDatabase, migrate and TEST_APP_DATABASE_URL with separate
+  max-1 pools for the two concurrent service requests.
+- 20 rounds of two admins demoting each other, and 20 rounds of one demotion
+  plus one deactivation of the two active admins. Each round deactivates old
+  admins, creates two fresh admins and a fresh venue link, then asserts one
+  LAST_ADMIN rejection and exactly one active admin.
+- Added a clearly named unlocked control test that overrides
+  acquireRoleMutationLock with a no-op and synchronizes both count queries so
+  both demotions succeed and zero active admins remain. This demonstrates the
+  race the advisory lock prevents.
+
+### Not run
+- npm run test:db, npm test, npm run lint. No pass claimed.
+
+### Pending
+- Owner runs npm run test:db for Step C; Steps D-E not started.

@@ -253,6 +253,7 @@ export function createAuthTestApp({
     {
       healthController: { check: async () => ({ status: 'ok', dependencies: {} }) },
       authController,
+      usersController: createRouteDependencies().usersController,
       authenticate,
       authorize,
       requirePasswordChanged,
@@ -277,6 +278,13 @@ export function createRouteDependencies() {
       logout: handler,
       me: handler,
       changePassword: handler,
+    },
+    usersController: {
+      create: handler,
+      list: handler,
+      get: handler,
+      update: handler,
+      resetPassword: handler,
     },
     authenticate: handler,
     authorize: () => handler,

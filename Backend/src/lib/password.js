@@ -1,3 +1,5 @@
+import { randomInt } from 'node:crypto';
+
 import argon2 from 'argon2';
 
 export const HASH_OPTIONS = Object.freeze({
@@ -8,6 +10,9 @@ export const HASH_OPTIONS = Object.freeze({
 });
 
 export const MIN_PASSWORD_LENGTH = 10;
+export const TEMPORARY_PASSWORD_LENGTH = 24;
+export const TEMPORARY_PASSWORD_ALPHABET =
+  'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
 
 export const COMMON_PASSWORDS = new Set([
   'password123',
@@ -50,6 +55,19 @@ export function checkPasswordPolicy(password, email) {
   }
 
   return { ok: reasons.length === 0, reasons };
+}
+
+export function generateTemporaryPassword(email) {
+  for (;;) {
+    let password = '';
+    for (let index = 0; index < TEMPORARY_PASSWORD_LENGTH; index += 1) {
+      password += TEMPORARY_PASSWORD_ALPHABET[randomInt(TEMPORARY_PASSWORD_ALPHABET.length)];
+    }
+
+    if (checkPasswordPolicy(password, email).ok) {
+      return password;
+    }
+  }
 }
 
 export function hashPassword(password) {

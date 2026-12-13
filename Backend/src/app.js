@@ -19,6 +19,9 @@ import { createLoginRateLimiter } from './modules/auth/auth.rateLimit.js';
 import { createAuthController } from './modules/auth/auth.controller.js';
 import { createHealthService } from './modules/health/health.service.js';
 import { createHealthController } from './modules/health/health.controller.js';
+import { createUsersRepository } from './modules/users/users.repository.js';
+import { createUsersService } from './modules/users/users.service.js';
+import { createUsersController } from './modules/users/users.controller.js';
 
 export function createApp({ config, logger, pool, redis }) {
   const app = express();
@@ -54,9 +57,17 @@ export function createApp({ config, logger, pool, redis }) {
     secret: config.JWT_SECRET,
   });
 
+  const usersRepository = createUsersRepository({ pool });
+  const usersService = createUsersService({
+    repository: usersRepository,
+    password,
+  });
+  const usersController = createUsersController({ usersService });
+
   registerRouteDefinitions(app, {
     healthController,
     authController,
+    usersController,
     authenticate,
     authorize,
     requirePasswordChanged,
