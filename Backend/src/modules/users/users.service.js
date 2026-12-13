@@ -71,6 +71,15 @@ function invalidCursor() {
   return new AppError(400, 'INVALID_CURSOR', 'Invalid cursor.');
 }
 
+function concurrentUpdate() {
+  return new AppError(
+    409,
+    'CONCURRENT_UPDATE',
+    'Concurrent update conflict. Please retry.',
+    { retryable: true },
+  );
+}
+
 function encodeCursor(user) {
   return Buffer.from(
     JSON.stringify({
@@ -108,6 +117,17 @@ export function createUsersService({
   onTeamMembershipCleanup = async () => {},
   now = () => new Date(),
 }) {
+  async function withTransaction(fn) {
+    try {
+      return await repository.withTransaction(fn);
+    } catch (error) {
+      if (error?.code === '40P01' || error?.code === '40001') {
+        throw concurrentUpdate();
+      }
+      throw error;
+    }
+  }
+
   async function createUser({ actorId, input, ip }) {
     const email = normalizeEmail(input.email);
     const existing = await repository.findUserByEmail(email);
@@ -120,7 +140,7 @@ export function createUsersService({
     const venueIds = uniqueVenueIds(input.venueIds);
 
     try {
-      const user = await repository.withTransaction(async (client) => {
+      const user = await withTransaction(async (client) => {
         const activeVenueIds = await repository.findActiveVenueIds(venueIds, client);
         if (activeVenueIds.length !== venueIds.length) {
           throw invalidVenues();
@@ -225,7 +245,7 @@ export function createUsersService({
       throw cannotModifySelf();
     }
 
-    const user = await repository.withTransaction(async (client) => {
+    const user = await withTransaction(async (client) => {
       if (hasRole || hasIsActive) {
         await repository.acquireRoleMutationLock(client);
       }
@@ -368,7 +388,7 @@ export function createUsersService({
     const temporaryPassword = password.generateTemporaryPassword(target.email);
     const passwordHash = await password.hashPassword(temporaryPassword);
 
-    await repository.withTransaction(async (client) => {
+    await withTransaction(async (client) => {
       const locked = await repository.findUserForUpdate(userId, client);
       if (!locked) {
         throw userNotFound();
