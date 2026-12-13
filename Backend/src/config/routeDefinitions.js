@@ -3,6 +3,10 @@ import {
   createHealthHandler,
   healthRouteDefinition,
 } from '../modules/health/health.routes.js';
+import { usersRouteDefinitions } from '../modules/users/users.routes.js';
+import { validateBody } from '../middleware/validateBody.js';
+import { validateParams } from '../middleware/validateParams.js';
+import { validateQuery } from '../middleware/validateQuery.js';
 import { isKnownPermission, PUBLIC } from './permissions.js';
 
 export const AUTH_NONE = 'none';
@@ -14,6 +18,7 @@ const HTTP_METHODS = new Set(['get', 'post', 'put', 'patch', 'delete']);
 export const routeDefinitions = Object.freeze([
   { ...healthRouteDefinition, handler: createHealthHandler },
   ...authRouteDefinitions,
+  ...usersRouteDefinitions,
 ]);
 
 function routeLabel(definition) {
@@ -25,6 +30,17 @@ function routeLabel(definition) {
 export function noStore(_req, res, next) {
   res.setHeader('Cache-Control', 'no-store');
   next();
+}
+
+function validateSchema(definition, field, label) {
+  const schema = definition[field];
+  if (schema === undefined) {
+    return;
+  }
+
+  if (!schema || typeof schema.safeParse !== 'function') {
+    throw new Error(`Route ${label} has an invalid ${field}.`);
+  }
 }
 
 export function validateRouteDefinitions(definitions = routeDefinitions) {
@@ -84,6 +100,10 @@ export function validateRouteDefinitions(definitions = routeDefinitions) {
       throw new Error(`Route ${label} contains :venueId but is not venueScoped.`);
     }
 
+    validateSchema(definition, 'paramsSchema', label);
+    validateSchema(definition, 'querySchema', label);
+    validateSchema(definition, 'bodySchema', label);
+
     if (typeof definition.handler !== 'function') {
       throw new Error(`Route ${label} is missing a handler.`);
     }
@@ -113,26 +133,35 @@ export function registerRouteDefinitions(
     }
 
     if (definition.auth === AUTH_BEARER) {
-      if (typeof dependencies.attachVenueScope !== 'function') {
-        throw new Error(
-          `Route ${routeLabel(definition)} is Bearer-authenticated but attachVenueScope is missing.`,
-        );
-      }
-
       middleware.push(dependencies.authenticate);
 
       if (!definition.passwordChangeExempt) {
         middleware.push(dependencies.requirePasswordChanged);
       }
 
-      middleware.push(
-        dependencies.authorize(definition.permission),
-        dependencies.attachVenueScope,
-      );
+      middleware.push(dependencies.authorize(definition.permission));
+
+      if (definition.venueScoped === true) {
+        if (typeof dependencies.attachVenueScope !== 'function') {
+          throw new Error(
+            `Route ${routeLabel(definition)} is venue-scoped but attachVenueScope is missing.`,
+          );
+        }
+
+        middleware.push(dependencies.attachVenueScope);
+      }
     }
 
-    if (definition.middleware) {
-      middleware.push(...definition.middleware);
+    if (definition.paramsSchema) {
+      middleware.push(validateParams(definition.paramsSchema));
+    }
+
+    if (definition.querySchema) {
+      middleware.push(validateQuery(definition.querySchema));
+    }
+
+    if (definition.bodySchema) {
+      middleware.push(validateBody(definition.bodySchema));
     }
 
     middleware.push(definition.handler(dependencies));
