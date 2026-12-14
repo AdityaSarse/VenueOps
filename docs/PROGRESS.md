@@ -589,3 +589,45 @@ Append-only. Add new entries below; never rewrite or delete history.
 - Owner runs npm test and npm run lint for Step E.
 - Malformed-JSON 400 on /users/* is still outside route middleware and is not
   covered by the no-store tests, matching the earlier auth-route caveat.
+
+## 2026-12-15 (PRD 02 Part 1 approved; Stage 1 file list)
+
+### Done
+- Updated AGENTS.md Requirements docs list to include docs/PRD2.md (module 02).
+- Recorded owner conditions: seed uses select-then-insert on lower(btrim(name))
+  as its own step with a test; setting a lead clears the old lead first then
+  sets the new one in one transaction, with a test; reactivate takes the venue
+  advisory lock, then target row lock, then parent FOR SHARE; the users cleanup
+  hook runs on any role change, with a role-to-admin test; a migration test
+  proves a fresh seed satisfies the new venue name and timezone checks.
+- Sent the Stage 1 New-Item list only: migrations 0010-0014 and the schema test
+  file. No files created yet.
+
+### Not run
+- No shell, migrations, tests, lint, seed, DB, Redis, Docker, or git. No pass
+  claimed.
+
+### Pending
+- Owner confirms the Stage 1 New-Item list, then the migration and schema-test
+  files are created and filled.
+- Stage 1 stops after the schema tests. Seed, lead locking, reactivate lock
+  order, and the cleanup hook follow in later stages.
+
+## 2026-12-15 (Seed step: venue select-then-insert)
+
+### Done
+- scripts/seed.js: replaced the venue `INSERT ... ON CONFLICT (name)` with
+  `upsertDemoVenue`, which selects by `lower(btrim(name))`, updates name,
+  address and timezone when found, and inserts a trimmed name when missing.
+- tests/db/seed.test.js: added a fresh-seed test asserting both demo venues
+  satisfy the trimmed-name, length and nonblank-timezone checks; added a
+  case/space matching test that renames the seeded venue to
+  `'  stadium alpha  '`, seeds, and asserts one canonical row with the same id.
+- docs/PROGRESS.md: recorded this seed step.
+
+### Not run
+- npm run test:db, npm test, npm run lint, migrations, seed, DB. No pass claimed.
+
+### Pending
+- Owner runs npm run test:db and npm test from Backend/.
+- Stage 2 (venues module) remains gated on owner approval after this seed step.

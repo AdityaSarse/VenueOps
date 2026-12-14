@@ -24,6 +24,65 @@ describe('demo seed', () => {
     }
   });
 
+  it('seeds venues that satisfy the new name and timezone checks', async () => {
+    await seedDemoUsers({ password: PASSWORD, pool });
+
+    const { rows } = await pool.query(
+      `SELECT
+         name,
+         timezone,
+         name = btrim(name) AS name_trimmed,
+         char_length(btrim(name)) BETWEEN 1 AND 120 AS name_length_ok,
+         btrim(timezone) <> '' AS timezone_not_blank
+       FROM venues
+       WHERE lower(btrim(name)) IN ('stadium alpha', 'arena beta')
+       ORDER BY lower(btrim(name))`
+    );
+
+    expect(rows).toEqual([
+      {
+        name: 'Arena Beta',
+        timezone: 'UTC',
+        name_trimmed: true,
+        name_length_ok: true,
+        timezone_not_blank: true,
+      },
+      {
+        name: 'Stadium Alpha',
+        timezone: 'UTC',
+        name_trimmed: true,
+        name_length_ok: true,
+        timezone_not_blank: true,
+      },
+    ]);
+  });
+
+  it('matches existing venues case-insensitively and trims spaces', async () => {
+    const existing = await pool.query(
+      `UPDATE venues
+       SET name = '  stadium alpha  ', address = 'old address', timezone = 'Asia/Kolkata'
+       WHERE lower(btrim(name)) = 'stadium alpha'
+       RETURNING id`
+    );
+
+    await seedDemoUsers({ password: PASSWORD, pool });
+
+    const { rows } = await pool.query(
+      `SELECT id, name, address, timezone
+       FROM venues
+       WHERE lower(btrim(name)) = 'stadium alpha'`
+    );
+
+    expect(rows).toEqual([
+      {
+        id: existing.rows[0].id,
+        name: 'Stadium Alpha',
+        address: '1 Alpha Way',
+        timezone: 'UTC',
+      },
+    ]);
+  });
+
   it('is idempotent and creates the demo data', async () => {
     await seedDemoUsers({ password: PASSWORD, pool });
     const first = await readSummary(pool);

@@ -43,14 +43,7 @@ export async function seedDemoUsers({ password, pool } = {}) {
 
     const venueIds = new Map();
     for (const venue of DEMO_VENUES) {
-      const { rows } = await client.query(
-        `INSERT INTO venues (name, address, timezone)
-         VALUES ($1, $2, $3)
-         ON CONFLICT (name) DO UPDATE SET address = EXCLUDED.address, timezone = EXCLUDED.timezone
-         RETURNING id`,
-        [venue.name, venue.address, venue.timezone]
-      );
-      venueIds.set(venue.name, rows[0].id);
+      venueIds.set(venue.name, await upsertDemoVenue(client, venue));
     }
 
     for (const user of DEMO_USERS) {
@@ -89,6 +82,35 @@ export async function seedDemoUsers({ password, pool } = {}) {
     if (client) client.release();
     if (!pool) await ownPool.end();
   }
+}
+
+async function upsertDemoVenue(client, venue) {
+  const existing = await client.query(
+    `SELECT id
+     FROM venues
+     WHERE lower(btrim(name)) = lower(btrim($1))
+     LIMIT 1`,
+    [venue.name]
+  );
+
+  if (existing.rows[0]) {
+    const { rows } = await client.query(
+      `UPDATE venues
+       SET name = btrim($2), address = $3, timezone = $4
+       WHERE id = $1
+       RETURNING id`,
+      [existing.rows[0].id, venue.name, venue.address, venue.timezone]
+    );
+    return rows[0].id;
+  }
+
+  const { rows } = await client.query(
+    `INSERT INTO venues (name, address, timezone)
+     VALUES (btrim($1), $2, $3)
+     RETURNING id`,
+    [venue.name, venue.address, venue.timezone]
+  );
+  return rows[0].id;
 }
 
 function createPool() {
