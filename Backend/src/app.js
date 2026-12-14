@@ -22,6 +22,9 @@ import { createHealthController } from './modules/health/health.controller.js';
 import { createUsersRepository } from './modules/users/users.repository.js';
 import { createUsersService } from './modules/users/users.service.js';
 import { createUsersController } from './modules/users/users.controller.js';
+import { createVenuesRepository } from './modules/venues/venues.repository.js';
+import { createVenuesService } from './modules/venues/venues.service.js';
+import { createVenuesController } from './modules/venues/venues.controller.js';
 
 export function createApp({ config, logger, pool, redis }) {
   const app = express();
@@ -64,10 +67,15 @@ export function createApp({ config, logger, pool, redis }) {
   });
   const usersController = createUsersController({ usersService });
 
+  const venuesRepository = createVenuesRepository({ pool });
+  const venuesService = createVenuesService({ repository: venuesRepository });
+  const venuesController = createVenuesController({ venuesService });
+
   registerRouteDefinitions(app, {
     healthController,
     authController,
     usersController,
+    venuesController,
     authenticate,
     authorize,
     requirePasswordChanged,
