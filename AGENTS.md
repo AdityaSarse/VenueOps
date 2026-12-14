@@ -102,7 +102,8 @@ npm run lint
   and wait; do not try to undo it.
 
 ## Requirements
-PRD files: docs/PRD.md (parent) and docs/PRD1.md (module 01, auth/RBAC).
+PRD files: docs/PRD.md (parent), docs/PRD1.md (module 01, auth/RBAC), and
+docs/PRD2.md (module 02, venues, locations and teams).
 Never assume requirements; ask the owner.
 
 ## Session routine
