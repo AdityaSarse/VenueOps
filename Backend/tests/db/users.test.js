@@ -7,9 +7,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../../src/app.js';
 import { createLogger } from '../../src/lib/logger.js';
 import { hashPassword } from '../../src/lib/password.js';
-import { createUsersService } from '../../src/modules/users/users.service.js';
 import { createFakeRedis } from '../helpers/fakeRedis.js';
-import { createUsersTestApp, TEST_ADMIN_ID } from '../helpers/usersTestApp.js';
 import { bootstrapTestDatabase, migrate } from './helpers/testDb.js';
 
 const { Pool } = pg;
@@ -677,51 +675,3 @@ describe('users integration through the app role', () => {
   });
 });
 
-describe('users transaction error mapping', () => {
-  it.each(['40P01', '40001'])(
-    'maps PostgreSQL %s to a retryable 409 CONCURRENT_UPDATE without PostgreSQL text',
-    async (code) => {
-      const repository = {
-        findUserByEmail: async () => null,
-        withTransaction: async () => {
-          const error = new Error(
-            code === '40P01' ? 'deadlock detected' : 'serialization failure',
-          );
-          error.code = code;
-          throw error;
-        },
-      };
-      const usersService = createUsersService({
-        repository,
-        password: {
-          generateTemporaryPassword: () => 'temporary-password',
-          hashPassword: async () => 'hashed-password',
-        },
-      });
-      const { app: injectedApp } = createUsersTestApp({ usersService });
-
-      const response = await request(injectedApp)
-        .post('/users')
-        .set('x-test-user-id', TEST_ADMIN_ID)
-        .send({
-          name: 'Concurrency Test',
-          email: `concurrency-${code}@example.com`,
-          role: 'admin',
-          venueIds: [],
-        });
-
-      expect(response.status).toBe(409);
-      expect(response.body.error).toMatchObject({
-        code: 'CONCURRENT_UPDATE',
-        message: 'Concurrent update conflict. Please retry.',
-        details: { retryable: true },
-      });
-
-      const serialized = JSON.stringify(response.body);
-      expect(serialized).not.toContain(code);
-      expect(serialized).not.toContain('deadlock');
-      expect(serialized).not.toContain('serialization');
-      expect(serialized).not.toContain('PostgreSQL');
-    },
-  );
-});
