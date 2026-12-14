@@ -631,3 +631,40 @@ Append-only. Add new entries below; never rewrite or delete history.
 ### Pending
 - Owner runs npm run test:db and npm test from Backend/.
 - Stage 2 (venues module) remains gated on owner approval after this seed step.
+
+## 2026-12-15 (PRD 02 Stage 2: venues module)
+
+### Done
+- Wrote the venues module: venues.schemas.js, venues.repository.js,
+  venues.service.js, venues.controller.js and venues.routes.js.
+- Routes: POST /venues (venues:manage, not venue-scoped), GET /venues
+  (venues:view, venue-scoped), GET /venues/:venueId (venues:view,
+  venue-scoped), PATCH /venues/:venueId (venues:manage, venue-scoped). All
+  responses use no-store.
+- Repository: scoped list/get/update-target SQL with venueScopeClause, active
+  filtering for non-admins, escaped ILIKE search over name and address,
+  created_at/id keyset pagination, unique-index name conflict mapping, and
+  transaction-scoped audit inserts.
+- Service: trim and null-blank normalization, database-backed IANA timezone
+  validation via Intl.DateTimeFormat, NAME_TAKEN 409, NOT_FOUND 404,
+  INVALID_CURSOR 400, non-admin active=false 400, cursor encoding/decoding, and
+  create/update audit details with changedFields and before/after.
+- Wired routeDefinitions.js and app.js; updated tests/helpers/authTestApp.js
+  with a venues controller stub and routePermissions.test.js with venue route
+  auth/permission/scope assertions.
+- Added tests/venues.schemas.test.js, tests/venues.service.test.js,
+  tests/venues.routes.test.js and tests/db/venues.test.js. The DB test covers
+  create/list/get/update, name search and address search, duplicate names
+  without audit rows, non-admin scope and inactive visibility, deactivation and
+  reactivation, and the app role having no venue DELETE grant.
+- No migration, grant, or advisory-lock change was needed. No shell used.
+
+### Not run
+- npm test, npm run lint, npm run test:db, migrations, seed, DB, Redis, Docker,
+  git. No pass claimed.
+
+### Pending
+- Owner verification of Stage 2. Stage 3 not started.
+
+### Owner actions
+- Run npm test, npm run lint, and npm run test:db from Backend/.

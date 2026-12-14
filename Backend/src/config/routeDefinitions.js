@@ -4,6 +4,7 @@ import {
   healthRouteDefinition,
 } from '../modules/health/health.routes.js';
 import { usersRouteDefinitions } from '../modules/users/users.routes.js';
+import { venuesRouteDefinitions } from '../modules/venues/venues.routes.js';
 import { validateBody } from '../middleware/validateBody.js';
 import { validateParams } from '../middleware/validateParams.js';
 import { validateQuery } from '../middleware/validateQuery.js';
@@ -19,6 +20,7 @@ export const routeDefinitions = Object.freeze([
   { ...healthRouteDefinition, handler: createHealthHandler },
   ...authRouteDefinitions,
   ...usersRouteDefinitions,
+  ...venuesRouteDefinitions,
 ]);
 
 function routeLabel(definition) {
