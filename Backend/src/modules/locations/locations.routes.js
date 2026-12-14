@@ -1,0 +1,53 @@
+import {
+  createLocationBody,
+  listLocationsQuery,
+  locationIdParams,
+  updateLocationBody,
+  venueIdParams,
+} from './locations.schemas.js';
+
+export const locationsRouteDefinitions = Object.freeze([
+  {
+    method: 'post',
+    path: '/venues/:venueId/locations',
+    auth: 'bearer',
+    permission: 'venues:manage',
+    noStore: true,
+    venueScoped: true,
+    paramsSchema: venueIdParams,
+    bodySchema: createLocationBody,
+    handler: ({ locationsController }) => locationsController.create,
+  },
+  {
+    method: 'get',
+    path: '/venues/:venueId/locations',
+    auth: 'bearer',
+    permission: 'venues:view',
+    noStore: true,
+    venueScoped: true,
+    paramsSchema: venueIdParams,
+    querySchema: listLocationsQuery,
+    handler: ({ locationsController }) => locationsController.list,
+  },
+  {
+    method: 'get',
+    path: '/venues/:venueId/locations/:locationId',
+    auth: 'bearer',
+    permission: 'venues:view',
+    noStore: true,
+    venueScoped: true,
+    paramsSchema: locationIdParams,
+    handler: ({ locationsController }) => locationsController.get,
+  },
+  {
+    method: 'patch',
+    path: '/venues/:venueId/locations/:locationId',
+    auth: 'bearer',
+    permission: 'venues:manage',
+    noStore: true,
+    venueScoped: true,
+    paramsSchema: locationIdParams,
+    bodySchema: updateLocationBody,
+    handler: ({ locationsController }) => locationsController.update,
+  },
+]);

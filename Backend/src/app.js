@@ -25,6 +25,9 @@ import { createUsersController } from './modules/users/users.controller.js';
 import { createVenuesRepository } from './modules/venues/venues.repository.js';
 import { createVenuesService } from './modules/venues/venues.service.js';
 import { createVenuesController } from './modules/venues/venues.controller.js';
+import { createLocationsRepository } from './modules/locations/locations.repository.js';
+import { createLocationsService } from './modules/locations/locations.service.js';
+import { createLocationsController } from './modules/locations/locations.controller.js';
 
 export function createApp({ config, logger, pool, redis }) {
   const app = express();
@@ -71,11 +74,16 @@ export function createApp({ config, logger, pool, redis }) {
   const venuesService = createVenuesService({ repository: venuesRepository });
   const venuesController = createVenuesController({ venuesService });
 
+  const locationsRepository = createLocationsRepository({ pool });
+  const locationsService = createLocationsService({ repository: locationsRepository });
+  const locationsController = createLocationsController({ locationsService });
+
   registerRouteDefinitions(app, {
     healthController,
     authController,
     usersController,
     venuesController,
+    locationsController,
     authenticate,
     authorize,
     requirePasswordChanged,

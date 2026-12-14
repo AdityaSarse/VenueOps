@@ -255,6 +255,7 @@ export function createAuthTestApp({
     authController,
     usersController: createRouteDependencies().usersController,
     venuesController: createRouteDependencies().venuesController,
+    locationsController: createRouteDependencies().locationsController,
     authenticate,
     authorize,
     requirePasswordChanged,
@@ -292,6 +293,12 @@ export function createRouteDependencies() {
       resetPassword: handler,
     },
     venuesController: {
+      create: handler,
+      list: handler,
+      get: handler,
+      update: handler,
+    },
+    locationsController: {
       create: handler,
       list: handler,
       get: handler,
