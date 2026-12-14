@@ -113,6 +113,24 @@ describe('route definitions', () => {
     }
   });
 
+  it('declares the location endpoints as venue-scoped with the required permissions', () => {
+    const expected = [
+      ['post', '/venues/:venueId/locations', 'venues:manage'],
+      ['get', '/venues/:venueId/locations', 'venues:view'],
+      ['get', '/venues/:venueId/locations/:locationId', 'venues:view'],
+      ['patch', '/venues/:venueId/locations/:locationId', 'venues:manage'],
+    ];
+
+    for (const [method, path, permission] of expected) {
+      expect(findRoute(method, path)).toMatchObject({
+        auth: AUTH_BEARER,
+        permission,
+        noStore: true,
+        venueScoped: true,
+      });
+    }
+  });
+
   it('rejects routes that are missing auth or permission', () => {
     const base = routeDefinitions[0];
 

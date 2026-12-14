@@ -668,3 +668,29 @@ Append-only. Add new entries below; never rewrite or delete history.
 
 ### Owner actions
 - Run npm test, npm run lint, and npm run test:db from Backend/.
+
+## 2026-12-15 (PRD 02 Stage 3: locations module)
+
+### Done
+- Implemented the locations schemas, repository, service, controller, routes,
+  route wiring, and unit/integration tests for create/list/get/update, move,
+  deactivate/reactivate, depth and cycle rules, active-parent rules, audit
+  actions, venue isolation, list cap, and app-role grants.
+- Location tree writes serialize with the transaction-scoped advisory lock
+  `lockVenueTree` in locations.repository.js.
+- The move/deactivate concurrency test covers two concurrent moves, move versus
+  deactivation, and a negative control.
+- Negative-control fixture: deactivates ancestor C, whose cascade deactivates B,
+  then moves A under B. The approved plan said "deactivate B"; the ancestor-C
+  variant is kept because it produces the same invalid active-A-under-inactive-B
+  state for the ancestor-cascade case.
+- Owner verification: locations concurrency test 3/3, full DB suite 103/103, and
+  npm run lint clean.
+
+### Not run
+- No agent-run tests, lint, DB, Redis, Docker, git, or shell. No pass claimed by
+  the agent.
+
+### Pending
+- Stage 3 commit.
+- Stage 4 not started.
