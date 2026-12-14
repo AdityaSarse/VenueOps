@@ -560,3 +560,32 @@ Append-only. Add new entries below; never rewrite or delete history.
 
 ### Pending
 - Owner runs npm run test:db for Step C; Steps D-E not started.
+
+## 2026-12-14 (Step E users route tests)
+
+### Done
+- Filled tests/users.routes.test.js with route-level tests on top of
+  createAuthTestApp and the real users controller/service, using a fake users
+  repository and direct access tokens.
+- Covered 401 without a token and 403 FORBIDDEN for manager, responder and
+  reporter on all five users endpoints; 403 PASSWORD_CHANGE_REQUIRED for an
+  admin with mustChangePassword.
+- Covered params, query and body validation errors with details arrays and no
+  submitted values echoed; empty update patch rejection.
+- Covered 201/200 status codes for create, list, get, update and
+  reset-password; temporary password returned only by create and reset.
+- Covered CANNOT_MODIFY_SELF, LAST_ADMIN, EMAIL_CONFLICT, INVALID_VENUES and
+  USER_NOT_FOUND at the HTTP boundary; kept the existing concurrency mapping.
+- Covered Cache-Control no-store on success and on 401/403/400/409 responses;
+  requestId in every error body matching x-request-id; no passwordHash,
+  tokenVersion, refreshToken, stored-hash or temporary-hash in responses; no
+  :venueId or venueScoped flag in usersRouteDefinitions.
+
+### Not run
+- npm test, npm run lint, npm run test:db, DB, Redis, Docker, git. No pass
+  claimed.
+
+### Pending
+- Owner runs npm test and npm run lint for Step E.
+- Malformed-JSON 400 on /users/* is still outside route middleware and is not
+  covered by the no-store tests, matching the earlier auth-route caveat.
