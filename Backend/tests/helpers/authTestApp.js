@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 
 import {
   registerRouteDefinitions,
-  routeDefinitions,
+  routeDefinitions as defaultRouteDefinitions,
 } from '../../src/config/routeDefinitions.js';
 import { AppError } from '../../src/lib/errors.js';
 import * as password from '../../src/lib/password.js';
@@ -223,6 +223,8 @@ export function createAuthTestApp({
   repository,
   config = {},
   now,
+  dependencies = {},
+  definitions = defaultRouteDefinitions,
   extraRouteDefinitions = [],
 } = {}) {
   const authConfig = { NODE_ENV: 'test', JWT_SECRET: SECRET, ...config };
@@ -248,17 +250,20 @@ export function createAuthTestApp({
   app.use(requestIdMiddleware);
   app.use(express.json());
   app.use(cookieParser());
+  const baseDependencies = {
+    healthController: { check: async () => ({ status: 'ok', dependencies: {} }) },
+    authController,
+    usersController: createRouteDependencies().usersController,
+    authenticate,
+    authorize,
+    requirePasswordChanged,
+    attachVenueScope,
+  };
+
   registerRouteDefinitions(
     app,
-    {
-      healthController: { check: async () => ({ status: 'ok', dependencies: {} }) },
-      authController,
-      authenticate,
-      authorize,
-      requirePasswordChanged,
-      attachVenueScope,
-    },
-    [...routeDefinitions, ...extraRouteDefinitions],
+    { ...baseDependencies, ...dependencies },
+    [...definitions, ...extraRouteDefinitions],
   );
   app.use(notFound);
   app.use(errorHandler({ error() {} }));
@@ -277,6 +282,13 @@ export function createRouteDependencies() {
       logout: handler,
       me: handler,
       changePassword: handler,
+    },
+    usersController: {
+      create: handler,
+      list: handler,
+      get: handler,
+      update: handler,
+      resetPassword: handler,
     },
     authenticate: handler,
     authorize: () => handler,

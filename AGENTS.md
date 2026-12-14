@@ -47,10 +47,11 @@ npm run lint
   `src/config/permissions.js`. Bearer routes cannot be `PUBLIC`.
 - Startup throws on a missing auth or permission, an unknown permission, a
   Bearer route declared `PUBLIC`, a duplicate method and path, a `:venueId`
-  route without `venueScoped: true`, or a Bearer route without
+  route without `venueScoped: true`, or a `venueScoped: true` route without
   `attachVenueScope`.
 - Bearer middleware order is authenticate, requirePasswordChanged, authorize,
-  attachVenueScope, route body validation, handler.
+  then attachVenueScope only when `venueScoped: true`, then params validation,
+  query validation, body validation, handler.
 - `attachVenueScope` sets `req.venueScope` from the user loaded fresh from the
   database. Admin scope is global only when the database role is admin; never
   trust the token role claim.
@@ -71,6 +72,10 @@ npm run lint
 - Log with pino; never log or expose passwords or tokens.
 - Secrets/env vars only by name; never read, print, or write .env.
 - Audit log is append-only; never weaken security.
+- The admin user update transaction reserves a future team-membership cleanup
+  hook after the user row and venue links change and before commit. It receives
+  the transaction client, user ID, removed venue IDs, and whether the role
+  changed to reporter. Do not add team SQL until PRD 02 introduces that schema.
 - `src/db/redis.js` `buildRedisOptions` is for the app/health client only.
   BullMQ needs its own connection (`maxRetriesPerRequest: null`) and must not
   reuse these options.

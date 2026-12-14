@@ -8,6 +8,11 @@ import {
   routeDefinitions,
   validateRouteDefinitions,
 } from '../src/config/routeDefinitions.js';
+import {
+  listUsersQuery,
+  updateUserBody,
+  userIdParams,
+} from '../src/modules/users/users.schemas.js';
 import { createRouteDependencies } from './helpers/authTestApp.js';
 
 function createRecordingApp() {
@@ -63,6 +68,26 @@ describe('route definitions', () => {
     }
   });
 
+  it('declares the admin user endpoints without venue scoping', () => {
+    const expected = [
+      ['post', '/users'],
+      ['get', '/users'],
+      ['get', '/users/:id'],
+      ['patch', '/users/:id'],
+      ['post', '/users/:id/reset-password'],
+    ];
+
+    for (const [method, path] of expected) {
+      expect(findRoute(method, path)).toMatchObject({
+        auth: AUTH_BEARER,
+        permission: 'users:manage',
+        noStore: true,
+      });
+      expect(findRoute(method, path).venueScoped).toBeUndefined();
+      expect(findRoute(method, path).path).not.toContain(':venueId');
+    }
+  });
+
   it('rejects routes that are missing auth or permission', () => {
     const base = routeDefinitions[0];
 
@@ -80,6 +105,20 @@ describe('route definitions', () => {
     expect(() =>
       validateRouteDefinitions([{ ...base, permission: 'users:delete' }]),
     ).toThrow(/unknown permission/i);
+  });
+
+  it('rejects invalid validation schemas', () => {
+    const base = findRoute('get', '/users/:id');
+
+    expect(() =>
+      validateRouteDefinitions([{ ...base, paramsSchema: {} }]),
+    ).toThrow(/invalid paramsSchema/i);
+    expect(() =>
+      validateRouteDefinitions([{ ...base, querySchema: {} }]),
+    ).toThrow(/invalid querySchema/i);
+    expect(() =>
+      validateRouteDefinitions([{ ...base, bodySchema: {} }]),
+    ).toThrow(/invalid bodySchema/i);
   });
 
   it('rejects a Bearer route declared PUBLIC', () => {
@@ -118,34 +157,57 @@ describe('route definitions', () => {
     ).toThrow(/venueScoped without Bearer auth/i);
   });
 
-  it('requires attachVenueScope for Bearer routes', () => {
+  it('requires attachVenueScope for venue-scoped Bearer routes', () => {
     const base = routeDefinitions.find((definition) => definition.auth === AUTH_BEARER);
     const { app } = createRecordingApp();
     const dependencies = {
       ...createRouteDependencies(),
       attachVenueScope: undefined,
     };
+    const definition = {
+      ...base,
+      method: 'get',
+      path: '/venues/:venueId',
+      venueScoped: true,
+      handler: () => () => {},
+    };
 
     expect(() =>
-      registerRouteDefinitions(app, dependencies, [{ ...base, handler: () => () => {} }]),
+      registerRouteDefinitions(app, dependencies, [definition]),
     ).toThrow(/attachVenueScope is missing/i);
   });
 
-  it('orders bearer middleware before body validation and the handler', () => {
+  it('does not require attachVenueScope for non-venue-scoped Bearer routes', () => {
+    const { app } = createRecordingApp();
+    const definition = {
+      method: 'get',
+      path: '/users',
+      auth: AUTH_BEARER,
+      permission: 'users:manage',
+      handler: () => () => {},
+    };
+    const dependencies = {
+      ...createRouteDependencies(),
+      attachVenueScope: undefined,
+    };
+
+    expect(() =>
+      registerRouteDefinitions(app, dependencies, [definition]),
+    ).not.toThrow();
+  });
+
+  it('skips attachVenueScope for non-venue-scoped Bearer routes', () => {
     const { app, registered } = createRecordingApp();
     const authenticate = vi.fn();
     const requirePasswordChanged = vi.fn();
     const authorizeMiddleware = vi.fn();
     const attachVenueScope = vi.fn();
-    const bodyValidation = vi.fn();
     const handler = vi.fn();
     const definition = {
       method: 'get',
-      path: '/test/venues/:venueId',
+      path: '/users',
       auth: AUTH_BEARER,
-      permission: 'incidents:view',
-      venueScoped: true,
-      middleware: [bodyValidation],
+      permission: 'users:manage',
       handler: () => handler,
     };
 
@@ -164,10 +226,50 @@ describe('route definitions', () => {
       authenticate,
       requirePasswordChanged,
       authorizeMiddleware,
-      attachVenueScope,
-      bodyValidation,
       handler,
     ]);
+    expect(registered[0].handlers).not.toContain(attachVenueScope);
+  });
+
+  it('orders Bearer middleware before params, query and body validation and the handler', () => {
+    const { app, registered } = createRecordingApp();
+    const authenticate = vi.fn();
+    const requirePasswordChanged = vi.fn();
+    const authorizeMiddleware = vi.fn();
+    const attachVenueScope = vi.fn();
+    const handler = vi.fn();
+    const definition = {
+      method: 'post',
+      path: '/test/venues/:venueId',
+      auth: AUTH_BEARER,
+      permission: 'incidents:view',
+      venueScoped: true,
+      paramsSchema: userIdParams,
+      querySchema: listUsersQuery,
+      bodySchema: updateUserBody,
+      handler: () => handler,
+    };
+
+    registerRouteDefinitions(
+      app,
+      {
+        authenticate,
+        requirePasswordChanged,
+        authorize: vi.fn(() => authorizeMiddleware),
+        attachVenueScope,
+      },
+      [definition],
+    );
+
+    expect(registered[0].handlers).toHaveLength(8);
+    expect(registered[0].handlers[0]).toBe(authenticate);
+    expect(registered[0].handlers[1]).toBe(requirePasswordChanged);
+    expect(registered[0].handlers[2]).toBe(authorizeMiddleware);
+    expect(registered[0].handlers[3]).toBe(attachVenueScope);
+    expect(registered[0].handlers[4].name).toBe('validateParams');
+    expect(registered[0].handlers[5].name).toBe('validateQuery');
+    expect(registered[0].handlers[6].name).toBe('validateBody');
+    expect(registered[0].handlers[7]).toBe(handler);
   });
 
   it('does not include the test-only venue route in production definitions', () => {

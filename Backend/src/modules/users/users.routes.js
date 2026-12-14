@@ -1,0 +1,55 @@
+import {
+  createUserBody,
+  listUsersQuery,
+  updateUserBody,
+  userIdParams,
+} from './users.schemas.js';
+
+export const usersRouteDefinitions = Object.freeze([
+  {
+    method: 'post',
+    path: '/users',
+    auth: 'bearer',
+    permission: 'users:manage',
+    noStore: true,
+    bodySchema: createUserBody,
+    handler: ({ usersController }) => usersController.create,
+  },
+  {
+    method: 'get',
+    path: '/users',
+    auth: 'bearer',
+    permission: 'users:manage',
+    noStore: true,
+    querySchema: listUsersQuery,
+    handler: ({ usersController }) => usersController.list,
+  },
+  {
+    method: 'get',
+    path: '/users/:id',
+    auth: 'bearer',
+    permission: 'users:manage',
+    noStore: true,
+    paramsSchema: userIdParams,
+    handler: ({ usersController }) => usersController.get,
+  },
+  {
+    method: 'patch',
+    path: '/users/:id',
+    auth: 'bearer',
+    permission: 'users:manage',
+    noStore: true,
+    paramsSchema: userIdParams,
+    bodySchema: updateUserBody,
+    handler: ({ usersController }) => usersController.update,
+  },
+  {
+    method: 'post',
+    path: '/users/:id/reset-password',
+    auth: 'bearer',
+    permission: 'users:manage',
+    noStore: true,
+    paramsSchema: userIdParams,
+    handler: ({ usersController }) => usersController.resetPassword,
+  },
+]);

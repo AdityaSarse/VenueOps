@@ -1,7 +1,7 @@
 import { AppError } from '../lib/errors.js';
 
 export function validateBody(schema) {
-  return function validate(req, res, next) {
+  return function validateBody(req, res, next) {
     const result = schema.safeParse(req.body);
 
     if (!result.success) {

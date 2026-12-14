@@ -1,5 +1,4 @@
 import { PUBLIC } from '../../config/permissions.js';
-import { validateBody } from '../../middleware/validateBody.js';
 import { changePasswordBody, loginBody } from './auth.schemas.js';
 
 export const authRouteDefinitions = Object.freeze([
@@ -9,7 +8,7 @@ export const authRouteDefinitions = Object.freeze([
     auth: 'none',
     permission: PUBLIC,
     noStore: true,
-    middleware: [validateBody(loginBody)],
+    bodySchema: loginBody,
     handler: ({ authController }) => authController.login,
   },
   {
@@ -44,7 +43,7 @@ export const authRouteDefinitions = Object.freeze([
     permission: 'auth:self',
     noStore: true,
     passwordChangeExempt: true,
-    middleware: [validateBody(changePasswordBody)],
+    bodySchema: changePasswordBody,
     handler: ({ authController }) => authController.changePassword,
   },
 ]);
