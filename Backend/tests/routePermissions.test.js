@@ -131,6 +131,37 @@ describe('route definitions', () => {
     }
   });
 
+  it('declares the team endpoints as venue-scoped with the required permissions', () => {
+    const expected = [
+      ['post', '/venues/:venueId/teams', 'venues:manage'],
+      ['get', '/venues/:venueId/teams', 'venues:view'],
+      ['get', '/venues/:venueId/teams/:teamId', 'venues:view'],
+      ['patch', '/venues/:venueId/teams/:teamId', 'venues:manage'],
+      ['post', '/venues/:venueId/teams/:teamId/members', 'venues:manage'],
+      [
+        'patch',
+        '/venues/:venueId/teams/:teamId/members/:userId',
+        'venues:manage',
+      ],
+      [
+        'delete',
+        '/venues/:venueId/teams/:teamId/members/:userId',
+        'venues:manage',
+      ],
+    ];
+
+    for (const [method, path, permission] of expected) {
+      expect(findRoute(method, path)).toMatchObject({
+        auth: AUTH_BEARER,
+        permission,
+        noStore: true,
+        venueScoped: true,
+      });
+    }
+
+    expect(findRoute('delete', '/venues/:venueId/teams/:teamId')).toBeUndefined();
+  });
+
   it('rejects routes that are missing auth or permission', () => {
     const base = routeDefinitions[0];
 

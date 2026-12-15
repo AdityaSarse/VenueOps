@@ -336,8 +336,9 @@ export function createUsersService({
         await repository.setUserVenues(userId, finalVenueIds, client);
       }
 
-      const roleChangedToReporter = target.role !== 'reporter' && finalRole === 'reporter';
-      if (removedVenueIds.length > 0 || roleChangedToReporter) {
+      const roleChanged = target.role !== finalRole;
+      const roleChangedToReporter = roleChanged && finalRole === 'reporter';
+      if (removedVenueIds.length > 0 || roleChanged) {
         await onTeamMembershipCleanup({
           db: client,
           userId,

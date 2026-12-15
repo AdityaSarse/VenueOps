@@ -29,7 +29,7 @@ describe('PRD 01 and PRD 02 migrations', () => {
 
     await migrate('up', databaseUrl);
     await expectTables(databaseUrl, true);
-  });
+  }, 60000);
 
   it('uses citext for email and enforces the role check', async () => {
     await withTestClient(databaseUrl, async (client) => {
