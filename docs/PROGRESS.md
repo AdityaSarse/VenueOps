@@ -694,3 +694,32 @@ Append-only. Add new entries below; never rewrite or delete history.
 ### Pending
 - Stage 3 commit.
 - Stage 4 not started.
+
+## 2026-12-15 (PRD 02 Stage 4 Group C: teams HTTP wiring and route tests)
+
+### Done
+- Wrote `Backend/src/modules/teams/teams.routes.js` with exactly seven
+  bearer-authenticated team routes. All seven set `noStore: true` and
+  `venueScoped: true`; writes use `venues:manage`, reads use `venues:view`.
+- Add-member uses `teamIdParams` (no `:userId` in that path); member PATCH and
+  DELETE use `teamMemberParams`. No team DELETE route exists.
+- Wired `teamsRouteDefinitions` into `routeDefinitions.js` and added teams
+  repository/service/controller construction and dependencies in `app.js`.
+- Added a teams controller stub to `tests/helpers/authTestApp.js` and seven-route
+  permission/scope assertions to `tests/routePermissions.test.js`, including a
+  no-team-DELETE assertion.
+- Wrote `tests/teams.routes.test.js` using the real teams controller/service, a
+  fake teams repository, and auth test users. Covers 401s; non-admin write 403s;
+  scoped reads; admin create/list/get/update; inactive-list behavior; member
+  add/lead-update/remove; email visibility for manager/admin versus
+  responder/reporter; 404s; validation; and no-store responses.
+
+### Not run
+- npm test, npm run lint, npm run test:db, DB, Redis, Docker, git. No pass
+  claimed.
+
+### Pending
+- Owner verification of Group C.
+- Do not wire `cleanupUserTeamMemberships` into users service yet; that remains
+  outside Group C.
+- Stage 4 completion after Group C verification.

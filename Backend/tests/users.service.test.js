@@ -454,6 +454,62 @@ describe('updateUser', () => {
     );
   });
 
+  it('triggers cleanup on a role-only promotion to admin', async () => {
+    const { repository, state, client } = createFakeRepository();
+    state.user = makeUser({ role: 'manager', isActive: true });
+    state.venueIds = [VENUE_A];
+    state.activeVenueIds = [VENUE_A];
+    const cleanup = vi.fn(async () => {});
+    const service = createUsersService({
+      repository,
+      password: createFakePassword(),
+      now: () => NOW,
+      onTeamMembershipCleanup: cleanup,
+    });
+
+    await service.updateUser({
+      actorId: ACTOR_ID,
+      userId: USER_ID,
+      input: { role: 'admin' },
+      ip: '203.0.113.5',
+    });
+
+    expect(cleanup).toHaveBeenCalledWith({
+      db: client,
+      userId: USER_ID,
+      removedVenueIds: [],
+      roleChangedToReporter: false,
+    });
+  });
+
+  it('triggers cleanup on a role-only move to responder', async () => {
+    const { repository, state, client } = createFakeRepository();
+    state.user = makeUser({ role: 'manager', isActive: true });
+    state.venueIds = [VENUE_A];
+    state.activeVenueIds = [VENUE_A];
+    const cleanup = vi.fn(async () => {});
+    const service = createUsersService({
+      repository,
+      password: createFakePassword(),
+      now: () => NOW,
+      onTeamMembershipCleanup: cleanup,
+    });
+
+    await service.updateUser({
+      actorId: ACTOR_ID,
+      userId: USER_ID,
+      input: { role: 'responder' },
+      ip: '203.0.113.5',
+    });
+
+    expect(cleanup).toHaveBeenCalledWith({
+      db: client,
+      userId: USER_ID,
+      removedVenueIds: [],
+      roleChangedToReporter: false,
+    });
+  });
+
   it('bumps token version and revokes refresh tokens on deactivation', async () => {
     const { repository, state, client } = createFakeRepository();
     state.user = makeUser({ role: 'manager', isActive: true });

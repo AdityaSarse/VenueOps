@@ -28,6 +28,9 @@ import { createVenuesController } from './modules/venues/venues.controller.js';
 import { createLocationsRepository } from './modules/locations/locations.repository.js';
 import { createLocationsService } from './modules/locations/locations.service.js';
 import { createLocationsController } from './modules/locations/locations.controller.js';
+import { createTeamsRepository } from './modules/teams/teams.repository.js';
+import { createTeamsService } from './modules/teams/teams.service.js';
+import { createTeamsController } from './modules/teams/teams.controller.js';
 
 export function createApp({ config, logger, pool, redis }) {
   const app = express();
@@ -63,10 +66,15 @@ export function createApp({ config, logger, pool, redis }) {
     secret: config.JWT_SECRET,
   });
 
+  const teamsRepository = createTeamsRepository({ pool });
+  const teamsService = createTeamsService({ repository: teamsRepository });
+  const teamsController = createTeamsController({ teamsService });
+
   const usersRepository = createUsersRepository({ pool });
   const usersService = createUsersService({
     repository: usersRepository,
     password,
+    onTeamMembershipCleanup: teamsService.cleanupUserTeamMemberships,
   });
   const usersController = createUsersController({ usersService });
 
@@ -84,6 +92,7 @@ export function createApp({ config, logger, pool, redis }) {
     usersController,
     venuesController,
     locationsController,
+    teamsController,
     authenticate,
     authorize,
     requirePasswordChanged,
