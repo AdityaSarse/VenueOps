@@ -31,6 +31,9 @@ import { createLocationsController } from './modules/locations/locations.control
 import { createTeamsRepository } from './modules/teams/teams.repository.js';
 import { createTeamsService } from './modules/teams/teams.service.js';
 import { createTeamsController } from './modules/teams/teams.controller.js';
+import { createIncidentsRepository } from './modules/incidents/incidents.repository.js';
+import { createIncidentsService } from './modules/incidents/incidents.service.js';
+import { createIncidentsController } from './modules/incidents/incidents.controller.js';
 
 export function createApp({ config, logger, pool, redis }) {
   const app = express();
@@ -70,6 +73,10 @@ export function createApp({ config, logger, pool, redis }) {
   const teamsService = createTeamsService({ repository: teamsRepository });
   const teamsController = createTeamsController({ teamsService });
 
+  const incidentsRepository = createIncidentsRepository({ pool });
+  const incidentsService = createIncidentsService({ repository: incidentsRepository });
+  const incidentsController = createIncidentsController({ incidentsService });
+
   const usersRepository = createUsersRepository({ pool });
   const usersService = createUsersService({
     repository: usersRepository,
@@ -93,6 +100,7 @@ export function createApp({ config, logger, pool, redis }) {
     venuesController,
     locationsController,
     teamsController,
+    incidentsController,
     authenticate,
     authorize,
     requirePasswordChanged,
