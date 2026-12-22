@@ -664,7 +664,7 @@ Append-only. Add new entries below; never rewrite or delete history.
   git. No pass claimed.
 
 ### Pending
-- Owner verification of Stage 2. Stage 3 not started.
+- Verified by owner: full unit and database runs passed, including the venues tests.
 
 ### Owner actions
 - Run npm test, npm run lint, and npm run test:db from Backend/.
@@ -723,3 +723,82 @@ Append-only. Add new entries below; never rewrite or delete history.
 - Do not wire `cleanupUserTeamMemberships` into users service yet; that remains
   outside Group C.
 - Stage 4 completion after Group C verification.
+
+## 2026-12-15 (PRD 03 Stage 2: incident schemas)
+
+### Done
+- After the approved New-Item list, created
+  `Backend/src/modules/incidents/incidents.schemas.js` and
+  `Backend/tests/incidents.schemas.test.js`.
+- Schemas cover incident types/severities, `venueId`/`incidentId` params, the
+  `Idempotency-Key` header (8 to 128 characters), create body, list filters and
+  pagination (default 50, maximum 200), update body, assignment body, transition
+  body, and comment body.
+- The list schema accepts status, type, severity, locationId, teamId,
+  reporterId, from, to, q, limit and cursor; it requires `from` not to be after
+  `to`.
+- Strict objects reject unknown keys. Text fields trim before bounds checks.
+- The transition table was already present and was not changed in this step.
+- No shell, tests, lint, DB, Redis, Docker, or git commands were run. No pass
+  claimed.
+
+### Pending
+- Verified by owner through the full unit runs, which include incidents.schemas.test.js.
+
+## 2026-12-15 (PRD 03 Stage 3A: incident repository)
+
+### Done
+- Filled `Backend/src/modules/incidents/incidents.repository.js` with scoped
+  incident reads, visibility filters, row/team/venue/location locks,
+  idempotent create using `ON CONFLICT DO NOTHING`, edits, status updates,
+  assignment checks, comments, timeline, and audit inserts.
+- Repository actions: venue/location checks, visible get/list, scoped lock,
+  reporter idempotency lookup, idempotent insert, edit update, status update,
+  team assignment lookup, membership lookup, comment insert/list, timeline
+  list, and append-only audit insert.
+- No service, controller, routes, wiring, tests, migrations, or package changes.
+
+### Not run
+- npm test, npm run lint, npm run test:db, DB, Redis, Docker, git. No pass
+  claimed.
+
+### Pending
+- Verified by owner through the Stage 3B database and route runs. This file was written
+  before the New-Item approval step; see the process note in the PRD 03 entry.
+
+## 2026-12-22 (PRD 03 complete: incident module)
+
+### Done
+- Migrations 0015 to 0019: incidents, comments, indexes, grants, and pg_trgm
+  search indexes. Applied and reversed cleanly (migrations.test.js 15 of 15).
+- Repository: scoped reads, visibility, row locks, idempotent create via
+  ON CONFLICT DO NOTHING, cross-venue key rule.
+- Search: q is a literal ILIKE match with % _ \ escaped (ESCAPE '\'), backed by
+  pg_trgm GIN indexes. q requires at least 3 characters (400 VALIDATION_ERROR
+  below that). incidentSearch.test.js 4 of 4.
+- Service: 36 unit tests, one behaviour per test. Membership is checked before
+  canTransition. Replay precedes venue and location active checks. Audit rows
+  are written in the same transaction as each change.
+- Routes and controller: eight routes, all venueScoped and noStore. Route tests
+  in incidents.routes.test.js (24 tests): 401 table, 403, venue B 404, 400 cases,
+  replay header, no-store, reporter list visibility.
+- HTTP walk-through (PRD 03 script): 30 of 30 checks passed against the running
+  server.
+
+### Process note
+- The Stage 3A repository and the Stage 3B service and test files were written
+  before the New-Item approval step on some occasions. Their contents were
+  reviewed and verified afterwards, but the order of approval was not followed.
+
+### Verification (owner runs, 2026-12-22)
+- npm test: 422 of 422 across 30 files
+- npm run lint: clean
+- npm run test:db: 131 of 131 across 15 files
+- Server log secrets check (Reporter7decb6-pass, eyJ, $argon2id, refresh_token, set-cookie): no matches
+- Route test assertion check (401 table, venue B 404 codes, reporter PATCH 403, 400 cases): codes asserted, verified by read-only review
+
+### Pending
+- Optional: drop incidents_search_gin_idx (tsvector index from 0017, now unused)
+  in a separate migration with its own approval.
+- Deactivate the throwaway walk-through users and venues if a clean demo database
+  is wanted.

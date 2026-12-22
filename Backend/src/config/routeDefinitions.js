@@ -3,6 +3,7 @@ import {
   createHealthHandler,
   healthRouteDefinition,
 } from '../modules/health/health.routes.js';
+import { incidentsRouteDefinitions } from '../modules/incidents/incidents.routes.js';
 import { locationsRouteDefinitions } from '../modules/locations/locations.routes.js';
 import { teamsRouteDefinitions } from '../modules/teams/teams.routes.js';
 import { usersRouteDefinitions } from '../modules/users/users.routes.js';
@@ -25,6 +26,7 @@ export const routeDefinitions = Object.freeze([
   ...venuesRouteDefinitions,
   ...locationsRouteDefinitions,
   ...teamsRouteDefinitions,
+  ...incidentsRouteDefinitions,
 ]);
 
 function routeLabel(definition) {

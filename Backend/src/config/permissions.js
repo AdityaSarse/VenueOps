@@ -11,6 +11,7 @@ export const PERMISSION_MATRIX = Object.freeze({
   'venues:view': roles('admin', 'manager', 'responder', 'reporter'),
   'incidents:report': roles('admin', 'manager', 'responder', 'reporter'),
   'incidents:view': roles('admin', 'manager', 'responder', 'reporter'),
+  'incidents:manage': roles('admin', 'manager', 'responder'),
   'incidents:assign': roles('admin', 'manager'),
   'incidents:acknowledge': roles('manager', 'responder'),
   'incidents:close': roles('admin', 'manager'),

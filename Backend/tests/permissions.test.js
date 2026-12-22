@@ -14,6 +14,7 @@ const expectedMatrix = {
   'venues:view': ['admin', 'manager', 'responder', 'reporter'],
   'incidents:report': ['admin', 'manager', 'responder', 'reporter'],
   'incidents:view': ['admin', 'manager', 'responder', 'reporter'],
+  'incidents:manage': ['admin', 'manager', 'responder'],
   'incidents:assign': ['admin', 'manager'],
   'incidents:acknowledge': ['manager', 'responder'],
   'incidents:close': ['admin', 'manager'],
@@ -26,6 +27,13 @@ const expectedMatrix = {
 describe('permission matrix', () => {
   it('matches the PRD matrix', () => {
     expect(PERMISSION_MATRIX).toEqual(expectedMatrix);
+  });
+
+  it('limits incident management to admins, managers and responders', () => {
+    expect(hasPermission('admin', 'incidents:manage')).toBe(true);
+    expect(hasPermission('manager', 'incidents:manage')).toBe(true);
+    expect(hasPermission('responder', 'incidents:manage')).toBe(true);
+    expect(hasPermission('reporter', 'incidents:manage')).toBe(false);
   });
 
   it('keeps audit read permissions split', () => {
